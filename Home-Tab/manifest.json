@@ -11,12 +11,12 @@
   },
   "api_permissions": {
     "account": {
-      "optional": false,
-      "details": "Required to read your Wizard's Vault dailies."
+      "optional": true,
+      "details": "Optional: needed to read your Wizard's Vault dailies."
     },
     "progression": {
-      "optional": false,
-      "details": "Required to read your Wizard's Vault progress."
+      "optional": true,
+      "details": "Optional: needed to read your Wizard's Vault progress."
     }
   },
   "url": "https://github.com/entrhopi/Blish-HUD-Home-Tab",
