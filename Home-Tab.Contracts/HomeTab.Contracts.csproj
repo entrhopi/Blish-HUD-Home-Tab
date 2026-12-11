@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <Reference Include="Blish HUD">
-      <HintPath>..\..\Blish-HUD\Blish HUD\bin\x64\Debug\net472\Blish HUD.exe</HintPath>
+      <HintPath>..\Home-Tab\packages\BlishHUD.1.3.0\lib\net472\Blish HUD.exe</HintPath>
       <SpecificVersion>False</SpecificVersion>
       <Private>False</Private>
     </Reference>
