@@ -66,6 +66,13 @@
   <ItemGroup>
     <Compile Include="HomeTab.cs" />
     <Compile Include="HomeTabSettingsView.cs" />
+    <Compile Include="HomeTabStrings.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Strings\Common.resx" />
+    <EmbeddedResource Include="Strings\Common.de.resx" />
+    <EmbeddedResource Include="Strings\Common.fr.resx" />
+    <EmbeddedResource Include="Strings\Common.es.resx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Home-Tab.Contracts\HomeTab.Contracts.csproj">

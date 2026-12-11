@@ -52,7 +52,7 @@ namespace entrhopi.HomeTab
             {
                 Parent         = root,
                 Location       = new Point(10, 10),
-                Text           = "Home Tab layout",
+                Text           = HomeTabStrings.LayoutTitle,
                 Font           = Content.GetFont(ContentService.FontFace.Menomonia, ContentService.FontSize.Size24, ContentService.FontStyle.Regular),
                 TextColor      = Color.White,
                 AutoSizeWidth  = true,
@@ -63,7 +63,7 @@ namespace entrhopi.HomeTab
             {
                 Parent         = root,
                 Location       = new Point(10, 48),
-                Text           = "Choose which block appears in each quadrant. Selecting a block that is already in use moves it to the new quadrant.",
+                Text           = HomeTabStrings.LayoutDescription,
                 Font           = Content.DefaultFont14,
                 TextColor      = Color.LightGray,
                 WrapText       = true,
@@ -72,10 +72,10 @@ namespace entrhopi.HomeTab
                 Width          = Math.Max(0, buildPanel.ContentRegion.Width - 20)
             };
 
-            AddRow(root, HomeTabQuadrant.TopLeft, "Top left", 86);
-            AddRow(root, HomeTabQuadrant.TopRight, "Top right", 86 + RowHeight);
-            AddRow(root, HomeTabQuadrant.BottomLeft, "Bottom left", 86 + RowHeight * 2);
-            AddRow(root, HomeTabQuadrant.BottomRight, "Bottom right", 86 + RowHeight * 3);
+            AddRow(root, HomeTabQuadrant.TopLeft, HomeTabStrings.TopLeft, 86);
+            AddRow(root, HomeTabQuadrant.TopRight, HomeTabStrings.TopRight, 86 + RowHeight);
+            AddRow(root, HomeTabQuadrant.BottomLeft, HomeTabStrings.BottomLeft, 86 + RowHeight * 2);
+            AddRow(root, HomeTabQuadrant.BottomRight, HomeTabStrings.BottomRight, 86 + RowHeight * 3);
 
             RefreshDropdowns();
         }
@@ -154,7 +154,7 @@ namespace entrhopi.HomeTab
                     if (!string.IsNullOrWhiteSpace(currentId)
                      && choices.All(choice => !string.Equals(choice.Id, currentId, StringComparison.OrdinalIgnoreCase)))
                     {
-                        choices.Add((currentId, $"{currentId} (unavailable)"));
+                        choices.Add((currentId, $"{currentId}{HomeTabStrings.UnavailableSuffix}"));
                     }
 
                     _choiceIds[quadrant] = choices.Select(choice => choice.Id).ToList();
@@ -184,7 +184,7 @@ namespace entrhopi.HomeTab
         {
             var choices = new List<(string Id, string Label)>
             {
-                (string.Empty, "None")
+                (string.Empty, HomeTabStrings.None)
             };
 
             var names = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);

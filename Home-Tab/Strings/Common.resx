@@ -1,0 +1,113 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>  <data name="TabName" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="LatestNews" xml:space="preserve">
+    <value>Latest News</value>
+  </data>
+  <data name="LatestGameUpdate" xml:space="preserve">
+    <value>Latest Game Update</value>
+  </data>
+  <data name="Gw2News" xml:space="preserve">
+    <value>GW2 News</value>
+  </data>
+  <data name="Dailies" xml:space="preserve">
+    <value>Dailies</value>
+  </data>
+  <data name="ModuleUpdates" xml:space="preserve">
+    <value>Module Updates</value>
+  </data>
+  <data name="NewModules" xml:space="preserve">
+    <value>New Modules</value>
+  </data>
+  <data name="TopLeft" xml:space="preserve">
+    <value>Top left</value>
+  </data>
+  <data name="TopRight" xml:space="preserve">
+    <value>Top right</value>
+  </data>
+  <data name="BottomLeft" xml:space="preserve">
+    <value>Bottom left</value>
+  </data>
+  <data name="BottomRight" xml:space="preserve">
+    <value>Bottom right</value>
+  </data>
+  <data name="TopLeftDescription" xml:space="preserve">
+    <value>Block shown in the top-left quadrant.</value>
+  </data>
+  <data name="TopRightDescription" xml:space="preserve">
+    <value>Block shown in the top-right quadrant.</value>
+  </data>
+  <data name="BottomLeftDescription" xml:space="preserve">
+    <value>Block shown in the bottom-left quadrant.</value>
+  </data>
+  <data name="BottomRightDescription" xml:space="preserve">
+    <value>Block shown in the bottom-right quadrant.</value>
+  </data>
+  <data name="LayoutTitle" xml:space="preserve">
+    <value>Home Tab layout</value>
+  </data>
+  <data name="LayoutDescription" xml:space="preserve">
+    <value>Choose which block appears in each quadrant. Selecting a block that is already in use moves it to the new quadrant.</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="UnavailableSuffix" xml:space="preserve">
+    <value> (unavailable)</value>
+  </data>
+  <data name="NoNewsAvailable" xml:space="preserve">
+    <value>No news available.</value>
+  </data>
+  <data name="NoGameUpdatesAvailable" xml:space="preserve">
+    <value>No game updates available.</value>
+  </data>
+  <data name="OpenInBrowser" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="UnavailableBlock" xml:space="preserve">
+    <value>Unavailable Block</value>
+  </data>
+  <data name="UnavailableBlockMessage" xml:space="preserve">
+    <value>This block is unavailable. Enable the module that provides it or choose another block in the Home Tab settings.</value>
+  </data>
+  <data name="BlockFailedMessage" xml:space="preserve">
+    <value>This block failed to load.</value>
+  </data>
+  <data name="BlockNoContentMessage" xml:space="preserve">
+    <value>This block does not provide any content.</value>
+  </data>
+  <data name="DailiesNoTokenNoCharacter" xml:space="preserve">
+    <value>Log in to a character so Blish HUD can obtain an API token. Dailies will load automatically.</value>
+  </data>
+  <data name="DailiesNoToken" xml:space="preserve">
+    <value>Blish HUD has not provided an API token yet. Check that an API key is configured in Blish HUD.</value>
+  </data>
+  <data name="DailiesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD has not passed the account and progression permissions to this module yet. Disable and re-enable Home Tab once after checking them.</value>
+  </data>
+  <data name="DailiesLoadFailed" xml:space="preserve">
+    <value>Could not load dailies. Make sure your API key has the account and progression permissions.</value>
+  </data>
+  <data name="DailyMeta" xml:space="preserve">
+    <value>Daily meta</value>
+  </data>
+  <data name="ClaimedSuffix" xml:space="preserve">
+    <value> (claimed)</value>
+  </data>
+  <data name="ObjectiveFallback" xml:space="preserve">
+    <value>Objective</value>
+  </data>
+</root>

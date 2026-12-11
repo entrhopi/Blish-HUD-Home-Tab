@@ -107,7 +107,7 @@ namespace entrhopi.HomeTab
         internal event EventHandler AssignmentsChanged;
         internal event EventHandler BlocksChanged;
 
-        internal string TabName = "Home";
+        internal string TabName => HomeTabStrings.TabName;
 
         [ImportingConstructor]
         public Module([Import("ModuleParameters")] ModuleParameters moduleParameters) : base(moduleParameters) { }
@@ -117,26 +117,26 @@ namespace entrhopi.HomeTab
             _topLeftBlock = settings.DefineSetting(
                 "TopLeftBlock",
                 LatestNewsBlockId,
-                () => "Top left",
-                () => "Block shown in the top-left quadrant.");
+                () => HomeTabStrings.TopLeft,
+                () => HomeTabStrings.TopLeftDescription);
 
             _topRightBlock = settings.DefineSetting(
                 "TopRightBlock",
                 DailiesBlockId,
-                () => "Top right",
-                () => "Block shown in the top-right quadrant.");
+                () => HomeTabStrings.TopRight,
+                () => HomeTabStrings.TopRightDescription);
 
             _bottomLeftBlock = settings.DefineSetting(
                 "BottomLeftBlock",
                 Gw2NewsBlockId,
-                () => "Bottom left",
-                () => "Block shown in the bottom-left quadrant.");
+                () => HomeTabStrings.BottomLeft,
+                () => HomeTabStrings.BottomLeftDescription);
 
             _bottomRightBlock = settings.DefineSetting(
                 "BottomRightBlock",
                 ModuleUpdatesBlockId,
-                () => "Bottom right",
-                () => "Block shown in the bottom-right quadrant.");
+                () => HomeTabStrings.BottomRight,
+                () => HomeTabStrings.BottomRightDescription);
 
             _topLeftBlock.SettingChanged += OnAssignmentChanged;
             _topRightBlock.SettingChanged += OnAssignmentChanged;
@@ -191,8 +191,8 @@ namespace entrhopi.HomeTab
                 if (!Gw2ApiManager.HasSubtoken)
                 {
                     _dailiesMessage = string.IsNullOrWhiteSpace(Gw2Mumble.PlayerCharacter.Name)
-                        ? "Log in to a character so Blish HUD can obtain an API token. Dailies will load automatically."
-                        : "Blish HUD has not provided an API token yet. Check that an API key is configured in Blish HUD.";
+                        ? HomeTabStrings.DailiesNoTokenNoCharacter
+                        : HomeTabStrings.DailiesNoToken;
                     _dailiesNeedsRetry = true;
                     return;
                 }
@@ -211,11 +211,11 @@ namespace entrhopi.HomeTab
 
                     if (!Gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }))
                     {
-                        _dailiesMessage = "Blish HUD has not passed the account and progression permissions to this module yet. Disable and re-enable Home Tab once after checking them.";
+                        _dailiesMessage = HomeTabStrings.DailiesPermissionsMissing;
                     }
                     else
                     {
-                        _dailiesMessage = "Could not load dailies. Make sure your API key has the account and progression permissions.";
+                        _dailiesMessage = HomeTabStrings.DailiesLoadFailed;
                     }
 
                     _dailiesNeedsRetry = true;
@@ -418,8 +418,6 @@ namespace entrhopi.HomeTab
                 case Locale.German: return "de";
                 case Locale.French: return "fr";
                 case Locale.Spanish: return "es";
-                case Locale.Korean: return "ko";
-                case Locale.Chinese: return "zh";
                 default: return "en";
             }
         }
@@ -428,12 +426,12 @@ namespace entrhopi.HomeTab
         {
             var blocks = new List<IHomeTabBlock>()
             {
-                new HomeTabBlock(LatestNewsBlockId, "Latest News", CreateLatestNewsContent),
-                new HomeTabBlock(LatestGameUpdateBlockId, "Latest Game Update", CreateLatestGameUpdateContent),
-                new HomeTabBlock(Gw2NewsBlockId, "GW2 News", CreateGw2NewsContent),
-                new HomeTabBlock(DailiesBlockId, "Dailies", CreateDailiesContent),
-                new HomeTabBlock(ModuleUpdatesBlockId, "Module Updates", CreateModuleUpdatesContent),
-                new HomeTabBlock(NewModulesBlockId, "New Modules", CreateNewModulesContent)
+                new HomeTabBlock(LatestNewsBlockId, HomeTabStrings.LatestNews, CreateLatestNewsContent),
+                new HomeTabBlock(LatestGameUpdateBlockId, HomeTabStrings.LatestGameUpdate, CreateLatestGameUpdateContent),
+                new HomeTabBlock(Gw2NewsBlockId, HomeTabStrings.Gw2News, CreateGw2NewsContent),
+                new HomeTabBlock(DailiesBlockId, HomeTabStrings.Dailies, CreateDailiesContent),
+                new HomeTabBlock(ModuleUpdatesBlockId, HomeTabStrings.ModuleUpdates, CreateModuleUpdatesContent),
+                new HomeTabBlock(NewModulesBlockId, HomeTabStrings.NewModules, CreateNewModulesContent)
             };
 
             try
@@ -476,7 +474,7 @@ namespace entrhopi.HomeTab
             BuildFeaturedNews(
                 root,
                 _gameUpdates.OrderByDescending(entry => entry.PublishedAt).FirstOrDefault(),
-                "No game updates available.",
+                HomeTabStrings.NoGameUpdatesAvailable,
                 6);
             return root;
         }
@@ -591,13 +589,13 @@ namespace entrhopi.HomeTab
             var metaCurrent = root.Value<int?>("meta_progress_current") ?? 0;
             var metaComplete = root.Value<int?>("meta_progress_complete") ?? 0;
             var metaClaimed = root.Value<bool?>("meta_reward_claimed") ?? false;
-            _dailies.Add($"Daily meta: {metaCurrent}/{metaComplete}{(metaClaimed ? " (claimed)" : string.Empty)}");
+            _dailies.Add($"{HomeTabStrings.DailyMeta}: {metaCurrent}/{metaComplete}{(metaClaimed ? HomeTabStrings.ClaimedSuffix : string.Empty)}");
 
             if (!(root["objectives"] is JArray objectives)) return;
 
             foreach (var objective in objectives)
             {
-                var title = objective.Value<string>("title") ?? "Objective";
+                var title = objective.Value<string>("title") ?? HomeTabStrings.ObjectiveFallback;
                 var current = objective.Value<int?>("progress_current") ?? 0;
                 var complete = objective.Value<int?>("progress_complete") ?? 0;
                 var claimed = objective.Value<bool?>("claimed") ?? false;
@@ -635,6 +633,11 @@ namespace entrhopi.HomeTab
 
         private void OnUserLocaleChanged(object sender, ValueEventArgs<CultureInfo> e)
         {
+            if (_moduleTab != null)
+            {
+                _moduleTab.Name = HomeTabStrings.TabName;
+            }
+
             lock (_feedLoads)
             {
                 _feedLoads.Clear();
@@ -817,7 +820,7 @@ namespace entrhopi.HomeTab
             IHomeTabBlock block = null;
             blocks.TryGetValue(blockId, out block);
 
-            string headerText = block?.DisplayName ?? "Unavailable Block";
+            string headerText = block?.DisplayName ?? HomeTabStrings.UnavailableBlock;
             var header = CreateBlockHeader(quadrant, headerText);
 
             var contentPanel = new Panel()
@@ -832,7 +835,7 @@ namespace entrhopi.HomeTab
 
             if (block == null)
             {
-                content = CreateMessageContent("This block is unavailable. Enable the module that provides it or choose another block in the Home Tab settings.");
+                content = CreateMessageContent(HomeTabStrings.UnavailableBlockMessage);
             }
             else
             {
@@ -843,13 +846,13 @@ namespace entrhopi.HomeTab
                 catch (Exception ex)
                 {
                     Logger.Warn(ex, "Home Tab block {blockId} failed to create its content.", blockId);
-                    content = CreateMessageContent("This block failed to load.");
+                    content = CreateMessageContent(HomeTabStrings.BlockFailedMessage);
                 }
             }
 
             if (content == null)
             {
-                content = CreateMessageContent("This block does not provide any content.");
+                content = CreateMessageContent(HomeTabStrings.BlockNoContentMessage);
             }
 
             content.Parent   = contentPanel;
@@ -1060,8 +1063,10 @@ namespace entrhopi.HomeTab
             return result.ToString().TrimEnd('\n');
         }
 
-        private static void BuildFeaturedNews(Panel parent, RssItem item, string emptyMessage = "No news available.", int descriptionLineLimit = 0)
+        private static void BuildFeaturedNews(Panel parent, RssItem item, string emptyMessage = null, int descriptionLineLimit = 0)
         {
+            emptyMessage = emptyMessage ?? HomeTabStrings.NoNewsAvailable;
+
             var scrollPanel = new Panel()
             {
                 Parent           = parent,
@@ -1106,7 +1111,7 @@ namespace entrhopi.HomeTab
 
                 if (!string.IsNullOrWhiteSpace(item.Link))
                 {
-                    title.BasicTooltipText = "Open in browser";
+                    title.BasicTooltipText = HomeTabStrings.OpenInBrowser;
                     title.Click += (sender, args) => OpenLink(item.Link);
                 }
 
@@ -1156,7 +1161,7 @@ namespace entrhopi.HomeTab
                     var link = new Label()
                     {
                         Parent           = scrollPanel,
-                        Text             = "Open in browser",
+                        Text             = HomeTabStrings.OpenInBrowser,
                         Font             = Content.DefaultFont12,
                         TextColor        = Color.LightGray,
                         WrapText         = true,
@@ -1166,7 +1171,7 @@ namespace entrhopi.HomeTab
                     };
 
                     link.Click += (sender, args) => OpenLink(item.Link);
-                    labels.Add(new KeyValuePair<Label, string>(link, "Open in browser"));
+                    labels.Add(new KeyValuePair<Label, string>(link, HomeTabStrings.OpenInBrowser));
                 }
             }
 
