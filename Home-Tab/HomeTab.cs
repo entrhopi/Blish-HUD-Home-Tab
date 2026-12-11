@@ -2,6 +2,7 @@
 using Blish_HUD.Common.UI.Views;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
+using Blish_HUD.Gw2WebApi;
 using Blish_HUD.Modules;
 using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
@@ -92,6 +93,7 @@ namespace entrhopi.HomeTab
         private Panel _topRightPanel;
         private Panel _bottomLeftPanel;
         private Panel _bottomRightPanel;
+        private Gw2Client _rawApiClient;
         private bool _dailiesDirty;
         private bool _dailiesNeedsRetry;
         private bool _dailiesLoading;
@@ -193,6 +195,13 @@ namespace entrhopi.HomeTab
                     _dailiesMessage = string.IsNullOrWhiteSpace(Gw2Mumble.PlayerCharacter.Name)
                         ? HomeTabStrings.DailiesNoTokenNoCharacter
                         : HomeTabStrings.DailiesNoToken;
+                    _dailiesNeedsRetry = true;
+                    return;
+                }
+
+                if (!Gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }))
+                {
+                    _dailiesMessage = HomeTabStrings.DailiesPermissionsMissing;
                     _dailiesNeedsRetry = true;
                     return;
                 }
@@ -564,19 +573,31 @@ namespace entrhopi.HomeTab
         {
             // Use the Gw2Sharp client supplied by Blish HUD. The module never
             // reads the user's API key; Blish HUD attaches its managed subtoken.
-            var apiClient = Gw2ApiManager.Gw2ApiClient;
-            var baseType = typeof(Gw2WebApiBaseClient);
-            var connection = baseType.GetProperty("Connection", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.GetValue(apiClient) as IConnection;
-            var gw2Client = baseType.GetProperty("Gw2Client", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.GetValue(apiClient) as IGw2Client;
+            var managedConnection = GetNonPublicMemberValue(Gw2ApiManager, "_connection") as ManagedConnection;
+            var connection = managedConnection?.Connection;
 
-            if (connection == null || gw2Client == null)
+            if (connection == null)
             {
                 throw new InvalidOperationException("Could not access Blish HUD's managed GW2 API connection.");
             }
 
-            var request = new WebApiRequest(new Uri($"{DailiesUrl}?lang={GetApiLanguageCode()}"), connection, gw2Client);
+            if (_rawApiClient == null)
+            {
+                _rawApiClient = new Gw2Client(connection);
+            }
+
+            var requestHeaders = new Dictionary<string, string>();
+
+            if (!string.IsNullOrWhiteSpace(connection.AccessToken))
+            {
+                requestHeaders["Authorization"] = $"Bearer {connection.AccessToken}";
+            }
+
+            var request = new WebApiRequest(
+                new Uri($"{DailiesUrl}?lang={GetApiLanguageCode()}"),
+                connection,
+                _rawApiClient,
+                requestHeaders);
             var response = await request.ExecuteAsync<JsonElement>().ConfigureAwait(false);
 
             return response.Content.GetRawText();
@@ -660,8 +681,7 @@ namespace entrhopi.HomeTab
 
             // Blish HUD does not expose the tab collection, only SelectedTabIndex.
             // Read the private list so we can select our tab without assuming it is index 0.
-            var tabsField = typeof(TabbedWindow).GetField("_tabs", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (tabsField?.GetValue(Overlay.BlishHudWindow) is IList tabs)
+            if (GetNonPublicMemberValue(Overlay.BlishHudWindow, "_tabs") is IList tabs)
             {
                 var index = tabs.IndexOf(_moduleTab);
                 if (index >= 0)
@@ -673,6 +693,38 @@ namespace entrhopi.HomeTab
 
             // Fallback for Blish HUD versions where the private field changes.
             Overlay.BlishHudWindow.SelectedTabIndex = 0;
+        }
+
+        private static object GetNonPublicMemberValue(object instance, string memberName)
+        {
+            if (instance == null) return null;
+
+            try
+            {
+                for (var type = instance.GetType(); type != null; type = type.BaseType)
+                {
+                    var field = type.GetField(memberName, BindingFlags.Instance | BindingFlags.NonPublic);
+                    if (field != null)
+                    {
+                        return field.GetValue(instance);
+                    }
+
+                    var property = type.GetProperty(
+                        memberName,
+                        BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+                    if (property != null)
+                    {
+                        return property.GetValue(instance);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug(ex, "Could not read {member} from {type}.", memberName, instance.GetType().FullName);
+            }
+
+            return null;
         }
 
         private void ClearSettingsMenuSelection()
@@ -1324,6 +1376,9 @@ namespace entrhopi.HomeTab
 
             _homeTabPanel = null;
             _dailiesPanel = null;
+
+            _rawApiClient?.Dispose();
+            _rawApiClient = null;
         }
 
         private sealed class RssItem
