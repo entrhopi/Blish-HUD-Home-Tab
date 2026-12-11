@@ -159,14 +159,14 @@ namespace entrhopi.HomeTab
             await EnsureAssignedBlockDataAsync().ConfigureAwait(false);
         }
 
-        private static async Task LoadFeed(string url, List<RssItem> target)
+        private static async Task LoadFeed(string url, List<RssItem> target, bool preserveHtmlLines = false)
         {
             try
             {
                 using (var client = new WebClient())
                 {
                     var xml = await client.DownloadStringTaskAsync(url).ConfigureAwait(false);
-                    ParseFeed(xml, url, target);
+                    ParseFeed(xml, url, target, preserveHtmlLines);
                 }
             }
             catch (Exception ex)
@@ -331,12 +331,12 @@ namespace entrhopi.HomeTab
 
             if (assigned.Contains(LatestNewsBlockId) || assigned.Contains(Gw2NewsBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(GuildWarsFeedUrl, _guildWarsNews));
+                tasks.Add(EnsureFeedLoadedAsync(GetGuildWarsFeedUrl(), _guildWarsNews));
             }
 
             if (assigned.Contains(LatestGameUpdateBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(GameUpdatesFeedUrl, _gameUpdates));
+                tasks.Add(EnsureFeedLoadedAsync(GetGameUpdatesFeedUrl(), _gameUpdates, preserveHtmlLines: true));
             }
 
             if (assigned.Contains(ModuleUpdatesBlockId))
@@ -357,7 +357,7 @@ namespace entrhopi.HomeTab
             await Task.WhenAll(tasks).ConfigureAwait(false);
         }
 
-        private Task EnsureFeedLoadedAsync(string url, List<RssItem> target)
+        private Task EnsureFeedLoadedAsync(string url, List<RssItem> target, bool preserveHtmlLines = false)
         {
             lock (_feedLoads)
             {
@@ -366,7 +366,7 @@ namespace entrhopi.HomeTab
                     return existingTask;
                 }
 
-                var loadTask = LoadFeed(url, target);
+                var loadTask = LoadFeed(url, target, preserveHtmlLines);
                 _feedLoads[url] = loadTask;
                 return loadTask;
             }
@@ -383,6 +383,41 @@ namespace entrhopi.HomeTab
         {
             return GetAssignmentSettings()
                   .Any(setting => setting != null && string.Equals(setting.Value, blockId, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string GetGuildWarsFeedUrl()
+        {
+            switch (Overlay.UserLocale.Value)
+            {
+                case Locale.German: return "https://www.guildwars2.com/de/feed/";
+                case Locale.French: return "https://www.guildwars2.com/fr/feed/";
+                case Locale.Spanish: return "https://www.guildwars2.com/es/feed/";
+                default: return GuildWarsFeedUrl;
+            }
+        }
+
+        private static string GetGameUpdatesFeedUrl()
+        {
+            switch (Overlay.UserLocale.Value)
+            {
+                case Locale.German: return "https://de-forum.guildwars2.com/forum/24-update-notes-zum-spiel.xml/";
+                case Locale.French: return "https://fr-forum.guildwars2.com/forum/24-notes-de-mise-a-jour-du-jeu.xml/";
+                case Locale.Spanish: return "https://es-forum.guildwars2.com/forum/5-notas-de-actualizacion-del-juego.xml/";
+                default: return GameUpdatesFeedUrl;
+            }
+        }
+
+        private static string GetApiLanguageCode()
+        {
+            switch (Overlay.UserLocale.Value)
+            {
+                case Locale.German: return "de";
+                case Locale.French: return "fr";
+                case Locale.Spanish: return "es";
+                case Locale.Korean: return "ko";
+                case Locale.Chinese: return "zh";
+                default: return "en";
+            }
         }
 
         internal IReadOnlyList<IHomeTabBlock> GetAvailableBlocks()
@@ -539,7 +574,7 @@ namespace entrhopi.HomeTab
                 throw new InvalidOperationException("Could not access Blish HUD's managed GW2 API connection.");
             }
 
-            var request = new WebApiRequest(new Uri(DailiesUrl), connection, gw2Client);
+            var request = new WebApiRequest(new Uri($"{DailiesUrl}?lang={GetApiLanguageCode()}"), connection, gw2Client);
             var response = await request.ExecuteAsync<JsonElement>().ConfigureAwait(false);
 
             return response.Content.GetRawText();
@@ -582,6 +617,7 @@ namespace entrhopi.HomeTab
 
             Gw2ApiManager.SubtokenUpdated += OnSubtokenUpdated;
             HomeTabBlockRegistry.BlocksChanged += OnRegistryBlocksChanged;
+            Overlay.UserLocaleChanged += OnUserLocaleChanged;
 
             // Base handler must be called
             base.OnModuleLoaded(e);
@@ -591,6 +627,24 @@ namespace entrhopi.HomeTab
         {
             _dailiesNeedsRetry = true;
             _nextDailiesAttempt = DateTime.MinValue;
+        }
+
+        private void OnUserLocaleChanged(object sender, ValueEventArgs<CultureInfo> e)
+        {
+            lock (_feedLoads)
+            {
+                _feedLoads.Clear();
+            }
+
+            _guildWarsNews.Clear();
+            _gameUpdates.Clear();
+
+            _dailies.Clear();
+            _dailiesLoaded = false;
+            _dailiesNeedsRetry = IsBlockAssigned(DailiesBlockId);
+            _dailiesMessage = string.Empty;
+
+            _ = RefreshAssignmentsAsync();
         }
 
         private void SelectModuleTab()
@@ -637,7 +691,7 @@ namespace entrhopi.HomeTab
             }
         }
 
-        private static void ParseFeed(string xml, string url, List<RssItem> target)
+        private static void ParseFeed(string xml, string url, List<RssItem> target, bool preserveHtmlLines = false)
         {
             var channel = XDocument.Parse(xml)?.Root?.Element("channel");
             if (channel == null)
@@ -659,7 +713,7 @@ namespace entrhopi.HomeTab
                     Published   = published,
                     PublishedAt = publishedAt,
                     Author      = ElementValue(item, DcNamespace + "creator"),
-                    Description = string.Equals(url, GameUpdatesFeedUrl, StringComparison.OrdinalIgnoreCase)
+                    Description = preserveHtmlLines
                         ? ToPlainTextWithLineBreaks(ElementValue(item, "description"))
                         : ToPlainText(ElementValue(item, "description"))
                 };
@@ -1252,6 +1306,7 @@ namespace entrhopi.HomeTab
         {
             Gw2ApiManager.SubtokenUpdated -= OnSubtokenUpdated;
             HomeTabBlockRegistry.BlocksChanged -= OnRegistryBlocksChanged;
+            Overlay.UserLocaleChanged -= OnUserLocaleChanged;
 
             _topLeftBlock.SettingChanged -= OnAssignmentChanged;
             _topRightBlock.SettingChanged -= OnAssignmentChanged;
