@@ -770,7 +770,9 @@ namespace entrhopi.HomeTab
                 {
                     Title       = ElementValue(item, "title"),
                     Link        = ElementValue(item, "link"),
-                    Published   = published,
+                    Published   = publishedAt != default(DateTimeOffset)
+                        ? publishedAt.Date.ToString("d", CultureInfo.CurrentUICulture)
+                        : published,
                     PublishedAt = publishedAt,
                     Author      = ElementValue(item, DcNamespace + "creator"),
                     Description = preserveHtmlLines
