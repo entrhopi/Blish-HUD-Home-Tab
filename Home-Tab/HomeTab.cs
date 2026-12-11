@@ -1178,7 +1178,6 @@ namespace entrhopi.HomeTab
                 }
 
                 labels.Add(new KeyValuePair<Label, string>(title, item.Title));
-                lineLimits[title] = 1;
 
                 var meta = string.Join("  •  ", new[] { item.Published, item.Author }
                     .Where(value => !string.IsNullOrWhiteSpace(value)));
