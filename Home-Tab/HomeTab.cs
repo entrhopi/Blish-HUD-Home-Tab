@@ -165,6 +165,10 @@ namespace entrhopi.HomeTab
             {
                 using (var client = new WebClient())
                 {
+                    // WebClient defaults to the system ANSI codepage on .NET Framework,
+                    // which corrupts UTF-8 feed content such as German umlauts.
+                    client.Encoding = Encoding.UTF8;
+
                     var xml = await client.DownloadStringTaskAsync(url).ConfigureAwait(false);
                     ParseFeed(xml, url, target, preserveHtmlLines);
                 }
