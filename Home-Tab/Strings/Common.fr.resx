@@ -1,0 +1,113 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>  <data name="TabName" xml:space="preserve">
+    <value>Accueil</value>
+  </data>
+  <data name="LatestNews" xml:space="preserve">
+    <value>Dernières actualités</value>
+  </data>
+  <data name="LatestGameUpdate" xml:space="preserve">
+    <value>Dernière mise à jour du jeu</value>
+  </data>
+  <data name="Gw2News" xml:space="preserve">
+    <value>Actualités GW2</value>
+  </data>
+  <data name="Dailies" xml:space="preserve">
+    <value>Objectifs quotidiens</value>
+  </data>
+  <data name="ModuleUpdates" xml:space="preserve">
+    <value>Mises à jour des modules</value>
+  </data>
+  <data name="NewModules" xml:space="preserve">
+    <value>Nouveaux modules</value>
+  </data>
+  <data name="TopLeft" xml:space="preserve">
+    <value>En haut à gauche</value>
+  </data>
+  <data name="TopRight" xml:space="preserve">
+    <value>En haut à droite</value>
+  </data>
+  <data name="BottomLeft" xml:space="preserve">
+    <value>En bas à gauche</value>
+  </data>
+  <data name="BottomRight" xml:space="preserve">
+    <value>En bas à droite</value>
+  </data>
+  <data name="TopLeftDescription" xml:space="preserve">
+    <value>Bloc affiché dans le quadrant en haut à gauche.</value>
+  </data>
+  <data name="TopRightDescription" xml:space="preserve">
+    <value>Bloc affiché dans le quadrant en haut à droite.</value>
+  </data>
+  <data name="BottomLeftDescription" xml:space="preserve">
+    <value>Bloc affiché dans le quadrant en bas à gauche.</value>
+  </data>
+  <data name="BottomRightDescription" xml:space="preserve">
+    <value>Bloc affiché dans le quadrant en bas à droite.</value>
+  </data>
+  <data name="LayoutTitle" xml:space="preserve">
+    <value>Disposition de l&apos;onglet Accueil</value>
+  </data>
+  <data name="LayoutDescription" xml:space="preserve">
+    <value>Choisissez le bloc affiché dans chaque quadrant. Sélectionner un bloc déjà utilisé le déplace vers le nouveau quadrant.</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="UnavailableSuffix" xml:space="preserve">
+    <value> (indisponible)</value>
+  </data>
+  <data name="NoNewsAvailable" xml:space="preserve">
+    <value>Aucune actualité disponible.</value>
+  </data>
+  <data name="NoGameUpdatesAvailable" xml:space="preserve">
+    <value>Aucune mise à jour du jeu disponible.</value>
+  </data>
+  <data name="OpenInBrowser" xml:space="preserve">
+    <value>Ouvrir dans le navigateur</value>
+  </data>
+  <data name="UnavailableBlock" xml:space="preserve">
+    <value>Bloc indisponible</value>
+  </data>
+  <data name="UnavailableBlockMessage" xml:space="preserve">
+    <value>Ce bloc est indisponible. Activez le module qui le fournit ou choisissez un autre bloc dans les paramètres de l&apos;onglet Accueil.</value>
+  </data>
+  <data name="BlockFailedMessage" xml:space="preserve">
+    <value>Impossible de charger ce bloc.</value>
+  </data>
+  <data name="BlockNoContentMessage" xml:space="preserve">
+    <value>Ce bloc ne fournit aucun contenu.</value>
+  </data>
+  <data name="DailiesNoTokenNoCharacter" xml:space="preserve">
+    <value>Connectez-vous avec un personnage pour que Blish HUD puisse obtenir un jeton d&apos;API. Les objectifs quotidiens se chargeront automatiquement.</value>
+  </data>
+  <data name="DailiesNoToken" xml:space="preserve">
+    <value>Blish HUD n&apos;a pas encore fourni de jeton d&apos;API. Vérifiez qu&apos;une clé d&apos;API est configurée dans Blish HUD.</value>
+  </data>
+  <data name="DailiesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD n&apos;a pas encore transmis les autorisations « compte » et « progression » à ce module. Désactivez puis réactivez une fois l&apos;onglet Accueil après les avoir vérifiées.</value>
+  </data>
+  <data name="DailiesLoadFailed" xml:space="preserve">
+    <value>Impossible de charger les objectifs quotidiens. Vérifiez que votre clé d&apos;API dispose des autorisations « compte » et « progression ».</value>
+  </data>
+  <data name="DailyMeta" xml:space="preserve">
+    <value>Méta quotidienne</value>
+  </data>
+  <data name="ClaimedSuffix" xml:space="preserve">
+    <value> (récompensée)</value>
+  </data>
+  <data name="ObjectiveFallback" xml:space="preserve">
+    <value>Objectif</value>
+  </data>
+</root>

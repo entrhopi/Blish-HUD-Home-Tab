@@ -1,0 +1,113 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>  <data name="TabName" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="LatestNews" xml:space="preserve">
+    <value>Neueste Nachrichten</value>
+  </data>
+  <data name="LatestGameUpdate" xml:space="preserve">
+    <value>Neueste Spielaktualisierung</value>
+  </data>
+  <data name="Gw2News" xml:space="preserve">
+    <value>GW2-Nachrichten</value>
+  </data>
+  <data name="Dailies" xml:space="preserve">
+    <value>Tägliche Ziele</value>
+  </data>
+  <data name="ModuleUpdates" xml:space="preserve">
+    <value>Modul-Updates</value>
+  </data>
+  <data name="NewModules" xml:space="preserve">
+    <value>Neue Module</value>
+  </data>
+  <data name="TopLeft" xml:space="preserve">
+    <value>Oben links</value>
+  </data>
+  <data name="TopRight" xml:space="preserve">
+    <value>Oben rechts</value>
+  </data>
+  <data name="BottomLeft" xml:space="preserve">
+    <value>Unten links</value>
+  </data>
+  <data name="BottomRight" xml:space="preserve">
+    <value>Unten rechts</value>
+  </data>
+  <data name="TopLeftDescription" xml:space="preserve">
+    <value>Block im Quadranten oben links.</value>
+  </data>
+  <data name="TopRightDescription" xml:space="preserve">
+    <value>Block im Quadranten oben rechts.</value>
+  </data>
+  <data name="BottomLeftDescription" xml:space="preserve">
+    <value>Block im Quadranten unten links.</value>
+  </data>
+  <data name="BottomRightDescription" xml:space="preserve">
+    <value>Block im Quadranten unten rechts.</value>
+  </data>
+  <data name="LayoutTitle" xml:space="preserve">
+    <value>Home-Tab-Layout</value>
+  </data>
+  <data name="LayoutDescription" xml:space="preserve">
+    <value>Wählt aus, welcher Block in jedem Quadranten angezeigt wird. Wenn ihr einen bereits verwendeten Block auswählt, wird er in den neuen Quadranten verschoben.</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="UnavailableSuffix" xml:space="preserve">
+    <value> (nicht verfügbar)</value>
+  </data>
+  <data name="NoNewsAvailable" xml:space="preserve">
+    <value>Keine Nachrichten verfügbar.</value>
+  </data>
+  <data name="NoGameUpdatesAvailable" xml:space="preserve">
+    <value>Keine Spielaktualisierungen verfügbar.</value>
+  </data>
+  <data name="OpenInBrowser" xml:space="preserve">
+    <value>Im Browser öffnen</value>
+  </data>
+  <data name="UnavailableBlock" xml:space="preserve">
+    <value>Nicht verfügbarer Block</value>
+  </data>
+  <data name="UnavailableBlockMessage" xml:space="preserve">
+    <value>Dieser Block ist nicht verfügbar. Aktiviert das Modul, das ihn bereitstellt, oder wählt in den Home-Tab-Einstellungen einen anderen Block.</value>
+  </data>
+  <data name="BlockFailedMessage" xml:space="preserve">
+    <value>Dieser Block konnte nicht geladen werden.</value>
+  </data>
+  <data name="BlockNoContentMessage" xml:space="preserve">
+    <value>Dieser Block stellt keinen Inhalt bereit.</value>
+  </data>
+  <data name="DailiesNoTokenNoCharacter" xml:space="preserve">
+    <value>Meldet euch mit einem Charakter an, damit Blish HUD ein API-Token erhalten kann. Die täglichen Ziele werden automatisch geladen.</value>
+  </data>
+  <data name="DailiesNoToken" xml:space="preserve">
+    <value>Blish HUD hat noch kein API-Token bereitgestellt. Prüft, ob in Blish HUD ein API-Schlüssel konfiguriert ist.</value>
+  </data>
+  <data name="DailiesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD hat die Berechtigungen „Konto“ und „Fortschritt“ noch nicht an dieses Modul übergeben. Deaktiviert und aktiviert den Home-Tab einmal erneut, nachdem ihr sie geprüft habt.</value>
+  </data>
+  <data name="DailiesLoadFailed" xml:space="preserve">
+    <value>Die täglichen Ziele konnten nicht geladen werden. Stellt sicher, dass euer API-Schlüssel die Berechtigungen „Konto“ und „Fortschritt“ besitzt.</value>
+  </data>
+  <data name="DailyMeta" xml:space="preserve">
+    <value>Tagesmeta</value>
+  </data>
+  <data name="ClaimedSuffix" xml:space="preserve">
+    <value> (abgeholt)</value>
+  </data>
+  <data name="ObjectiveFallback" xml:space="preserve">
+    <value>Ziel</value>
+  </data>
+</root>
