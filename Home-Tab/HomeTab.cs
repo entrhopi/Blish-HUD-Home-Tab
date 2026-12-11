@@ -578,6 +578,7 @@ namespace entrhopi.HomeTab
                 int.MinValue);
 
             SelectModuleTab();
+            ClearSettingsMenuSelection();
 
             Gw2ApiManager.SubtokenUpdated += OnSubtokenUpdated;
             HomeTabBlockRegistry.BlocksChanged += OnRegistryBlocksChanged;
@@ -611,6 +612,29 @@ namespace entrhopi.HomeTab
 
             // Fallback for Blish HUD versions where the private field changes.
             Overlay.BlishHudWindow.SelectedTabIndex = 0;
+        }
+
+        private void ClearSettingsMenuSelection()
+        {
+            try
+            {
+                // Selecting Home at startup unloads the initial Settings view. Blish keeps
+                // the shared settings menu items, including their Selected state, so the
+                // About item would otherwise not rebuild its view when Settings is reopened.
+                foreach (var menuItem in Overlay.SettingsTab.GetSettingMenus())
+                {
+                    menuItem.Deselect();
+
+                    foreach (var child in menuItem.GetDescendants().OfType<MenuItem>())
+                    {
+                        child.Deselect();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug(ex, "Failed to clear the settings menu selection.");
+            }
         }
 
         private static void ParseFeed(string xml, string url, List<RssItem> target)
