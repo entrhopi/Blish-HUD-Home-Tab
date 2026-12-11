@@ -12,6 +12,7 @@ using Gw2Sharp.WebApi;
 using Gw2Sharp.WebApi.Http;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MonoGame.Extended.BitmapFonts;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
@@ -1015,10 +1016,17 @@ namespace entrhopi.HomeTab
                 MenuItemHeight  = 36
             };
 
+            var menuItems = new List<KeyValuePair<MenuItem, string>>();
+
             foreach (var entry in _dailies)
             {
-                menu.AddMenuItem(entry);
+                var menuItem = menu.AddMenuItem(entry);
+                menuItem.BasicTooltipText = entry;
+                menuItems.Add(new KeyValuePair<MenuItem, string>(menuItem, entry));
             }
+
+            menu.Resized += (sender, args) => ApplyMenuTextTrimming(menu, menuItems);
+            ApplyMenuTextTrimming(menu, menuItems);
         }
 
         private static void LayoutDailiesMessage(Panel parent, Label message, string text)
@@ -1163,11 +1171,12 @@ namespace entrhopi.HomeTab
 
                 if (!string.IsNullOrWhiteSpace(item.Link))
                 {
-                    title.BasicTooltipText = HomeTabStrings.OpenInBrowser;
+                    title.BasicTooltipText = $"{item.Title}\n\n{HomeTabStrings.OpenInBrowser}";
                     title.Click += (sender, args) => OpenLink(item.Link);
                 }
 
                 labels.Add(new KeyValuePair<Label, string>(title, item.Title));
+                lineLimits[title] = 1;
 
                 var meta = string.Join("  •  ", new[] { item.Published, item.Author }
                     .Where(value => !string.IsNullOrWhiteSpace(value)));
@@ -1185,6 +1194,7 @@ namespace entrhopi.HomeTab
                     };
 
                     labels.Add(new KeyValuePair<Label, string>(metaLabel, meta));
+                    lineLimits[metaLabel] = 1;
                 }
 
                 if (!string.IsNullOrWhiteSpace(item.Description))
@@ -1247,7 +1257,7 @@ namespace entrhopi.HomeTab
                  && lineLimits.TryGetValue(label, out var maxLines)
                  && maxLines > 0)
                 {
-                    wrapped = CropToLines(wrapped, maxLines);
+                    wrapped = CropToLines(wrapped, maxLines, width, label.Font);
                 }
 
                 label.WrapText = false;
@@ -1267,15 +1277,62 @@ namespace entrhopi.HomeTab
             }
         }
 
-        private static string CropToLines(string text, int maxLines)
+        private static string CropToLines(string text, int maxLines, int maxWidth, BitmapFont font)
         {
             if (string.IsNullOrEmpty(text) || maxLines <= 0) return text;
 
             var lines = text.Split('\n');
             if (lines.Length <= maxLines) return text;
 
-            var cropped = string.Join("\n", lines.Take(maxLines));
-            return cropped.TrimEnd() + " …";
+            var keptLines = lines.Take(maxLines).ToArray();
+            keptLines[maxLines - 1] = CropLineWithEllipsis(keptLines[maxLines - 1], maxWidth, font);
+
+            return string.Join("\n", keptLines);
+        }
+
+        private static string CropLineWithEllipsis(string text, int maxWidth, BitmapFont font)
+        {
+            const string ellipsis = "...";
+
+            if (string.IsNullOrEmpty(text)) return ellipsis;
+            if (font.MeasureString(text + ellipsis).Width <= maxWidth) return text + ellipsis;
+
+            return TrimTextToWidth(text, maxWidth, font);
+        }
+
+        private static string TrimTextToWidth(string text, int maxWidth, BitmapFont font)
+        {
+            const string ellipsis = "...";
+
+            if (string.IsNullOrEmpty(text) || maxWidth <= 0) return text ?? string.Empty;
+
+            text = text.Replace("\r", " ").Replace('\n', ' ');
+
+            if (font.MeasureString(text).Width <= maxWidth) return text;
+
+            var ellipsisWidth = font.MeasureString(ellipsis).Width;
+            var availableWidth = maxWidth - ellipsisWidth;
+
+            if (availableWidth <= 0) return ellipsis;
+
+            var low = 0;
+            var high = text.Length;
+
+            while (low < high)
+            {
+                var middle = (low + high + 1) / 2;
+
+                if (font.MeasureString(text.Substring(0, middle)).Width <= availableWidth)
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle - 1;
+                }
+            }
+
+            return text.Substring(0, low).TrimEnd() + ellipsis;
         }
 
         private static void BuildFeedMenu(Panel parent, IEnumerable<RssItem> items, int skip = 0)
@@ -1299,6 +1356,8 @@ namespace entrhopi.HomeTab
                 MenuItemHeight  = 36
             };
 
+            var menuItems = new List<KeyValuePair<MenuItem, string>>();
+
             foreach (var item in items
                 .OrderByDescending(entry => entry.PublishedAt)
                 .Skip(skip)
@@ -1306,11 +1365,30 @@ namespace entrhopi.HomeTab
             {
                 var menuItem = menu.AddMenuItem(item.Title);
                 menuItem.BasicTooltipText = BuildTooltip(item);
+                menuItems.Add(new KeyValuePair<MenuItem, string>(menuItem, item.Title));
 
                 if (!string.IsNullOrWhiteSpace(item.Link))
                 {
                     var link = item.Link;
                     menuItem.Click += (sender, args) => OpenLink(link);
+                }
+            }
+
+            menu.Resized += (sender, args) => ApplyMenuTextTrimming(menu, menuItems);
+            ApplyMenuTextTrimming(menu, menuItems);
+        }
+
+        private static void ApplyMenuTextTrimming(Menu menu, IList<KeyValuePair<MenuItem, string>> items)
+        {
+            var width = Math.Max(0, menu.Width - 12);
+
+            foreach (var entry in items)
+            {
+                var trimmed = TrimTextToWidth(entry.Value, width, Content.DefaultFont16);
+
+                if (entry.Key.Text != trimmed)
+                {
+                    entry.Key.Text = trimmed;
                 }
             }
         }
