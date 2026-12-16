@@ -1453,11 +1453,52 @@ namespace entrhopi.HomeTab
             _bottomLeftBlock.SettingChanged -= OnAssignmentChanged;
             _bottomRightBlock.SettingChanged -= OnAssignmentChanged;
 
-            _homeTabPanel = null;
+            RemoveModuleTab();
+
+            if (_homeTabPanel != null)
+            {
+                _homeTabPanel.Resized -= HomeTabOnResized;
+                _homeTabPanel.Dispose();
+                _homeTabPanel = null;
+            }
+
+            _topLeftPanel = null;
+            _topRightPanel = null;
+            _bottomLeftPanel = null;
+            _bottomRightPanel = null;
             _dailiesPanel = null;
+
+            _homeIcon?.Dispose();
+            _homeIcon = null;
 
             _rawApiClient?.Dispose();
             _rawApiClient = null;
+        }
+
+        private void RemoveModuleTab()
+        {
+            if (_moduleTab == null) return;
+
+            var window = Overlay?.BlishHudWindow;
+
+            if (window != null)
+            {
+                // Blish HUD's RemoveTab does not navigate away when the selected tab is removed.
+                // Select another tab first so the Home Tab view is unloaded cleanly.
+                if (GetNonPublicMemberValue(window, "_tabs") is IList tabs)
+                {
+                    var index = tabs.IndexOf(_moduleTab);
+
+                    if (index >= 0 && window.SelectedTabIndex == index && tabs.Count > 1)
+                    {
+                        window.SelectedTabIndex = index == 0 ? 1 : 0;
+                    }
+                }
+
+                window.RemoveTab(_moduleTab);
+            }
+
+            _moduleTab = null;
         }
 
         private sealed class RssItem
