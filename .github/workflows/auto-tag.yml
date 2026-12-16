@@ -1,4 +1,4 @@
-name: Auto Tag Release
+name: Auto Tag and Release
 
 on:
   push:
@@ -19,9 +19,10 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Create version tag
+      - name: Create version tag and release
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
           AFTER_SHA: ${{ github.sha }}
         run: |
@@ -30,6 +31,21 @@ jobs:
           git fetch --tags --force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          ensure_release() {
+            local tag="$1"
+
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists; skipping."
+              return
+            fi
+
+            gh release create "$tag" \
+              --title "$tag" \
+              --generate-notes \
+              --verify-tag
+            echo "Created GitHub release $tag."
+          }
 
           commits=""
           if [ -n "${BEFORE_SHA:-}" ] \
@@ -56,9 +72,16 @@ jobs:
               continue
             fi
 
-            # Keep re-runs from tagging the same commit twice.
-            if git tag --points-at "$commit" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-              echo "Commit $commit already has a version tag; skipping."
+            # Keep re-runs from tagging the same commit twice, but make sure the
+            # existing tag has a GitHub release.
+            existing_tag=$(git tag --points-at "$commit" \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V \
+              | tail -n 1 || true)
+
+            if [ -n "$existing_tag" ]; then
+              echo "Commit $commit already has version tag $existing_tag; ensuring release exists."
+              ensure_release "$existing_tag"
               continue
             fi
 
@@ -90,4 +113,6 @@ jobs:
             git tag -a "$tag" -m "Release $tag" "$commit"
             git push origin "refs/tags/$tag"
             echo "Created and pushed $tag for $commit ($subject)"
+
+            ensure_release "$tag"
           done
