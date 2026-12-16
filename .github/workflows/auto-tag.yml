@@ -1,0 +1,93 @@
+name: Auto Tag Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Create version tag
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          git fetch --tags --force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          commits=""
+          if [ -n "${BEFORE_SHA:-}" ] \
+            && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            commits=$(git rev-list --reverse "$BEFORE_SHA..$AFTER_SHA")
+          fi
+
+          if [ -z "$commits" ]; then
+            commits="$AFTER_SHA"
+          fi
+
+          for commit in $commits; do
+            # Only the commit subject line is checked, never the description/body.
+            subject=$(git log -1 --format=%s "$commit")
+
+            if printf '%s' "$subject" | grep -qiE '(^|[^A-Za-z0-9_])#major($|[^A-Za-z0-9_])'; then
+              bump="major"
+            elif printf '%s' "$subject" | grep -qiE '(^|[^A-Za-z0-9_])#minor($|[^A-Za-z0-9_])'; then
+              bump="minor"
+            elif printf '%s' "$subject" | grep -qiE '(^|[^A-Za-z0-9_])#patch($|[^A-Za-z0-9_])'; then
+              bump="patch"
+            else
+              continue
+            fi
+
+            # Keep re-runs from tagging the same commit twice.
+            if git tag --points-at "$commit" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "Commit $commit already has a version tag; skipping."
+              continue
+            fi
+
+            latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V \
+              | tail -n 1 || true)
+
+            if [ -z "$latest" ]; then
+              latest="v0.0.0"
+            fi
+
+            version="${latest#v}"
+            IFS=. read -r major minor patch <<< "$version"
+
+            case "$bump" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              patch) patch=$((patch + 1)) ;;
+            esac
+
+            tag="v${major}.${minor}.${patch}"
+
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "Tag $tag already exists; skipping commit $commit."
+              continue
+            fi
+
+            git tag -a "$tag" -m "Release $tag" "$commit"
+            git push origin "refs/tags/$tag"
+            echo "Created and pushed $tag for $commit ($subject)"
+          done
