@@ -32,6 +32,9 @@
   <data name="NewModules" xml:space="preserve">
     <value>Nouveaux modules</value>
   </data>
+  <data name="UpcomingEvents" xml:space="preserve">
+    <value>Événements à venir</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>En haut à gauche</value>
   </data>
