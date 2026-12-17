@@ -732,27 +732,39 @@ namespace entrhopi.HomeTab
             });
         }
 
+        private static string GetFeedPageUrl(string feedUrl)
+        {
+            if (string.IsNullOrWhiteSpace(feedUrl)) return feedUrl;
+            return Regex.Replace(feedUrl, @"\.xml(?=/|$)", string.Empty, RegexOptions.IgnoreCase);
+        }
+
         private Control CreateLatestNewsContent()
         {
-            var root = new Panel();
             var item = _guildWarsNews.OrderByDescending(entry => entry.PublishedAt).FirstOrDefault();
-            var emptyMessage = item == null && HasFailedFeed(GetGuildWarsFeedUrl())
-                ? HomeTabStrings.FeedBotCheck
-                : HomeTabStrings.NoNewsAvailable;
+            var url = GetGuildWarsFeedUrl();
 
-            BuildFeaturedNews(root, item, emptyMessage);
+            if (item == null && HasFailedFeed(url))
+            {
+                return CreateMessageContent(HomeTabStrings.FeedBotCheck, GetFeedPageUrl(url));
+            }
+
+            var root = new Panel();
+            BuildFeaturedNews(root, item, HomeTabStrings.NoNewsAvailable);
             return root;
         }
 
         private Control CreateLatestGameUpdateContent()
         {
-            var root = new Panel();
             var item = _gameUpdates.OrderByDescending(entry => entry.PublishedAt).FirstOrDefault();
-            var emptyMessage = item == null && HasFailedFeed(GetGameUpdatesFeedUrl())
-                ? HomeTabStrings.FeedBotCheck
-                : HomeTabStrings.NoGameUpdatesAvailable;
+            var url = GetGameUpdatesFeedUrl();
 
-            BuildFeaturedNews(root, item, emptyMessage, 6);
+            if (item == null && HasFailedFeed(url))
+            {
+                return CreateMessageContent(HomeTabStrings.FeedBotCheck, GetFeedPageUrl(url));
+            }
+
+            var root = new Panel();
+            BuildFeaturedNews(root, item, HomeTabStrings.NoGameUpdatesAvailable, 6);
             return root;
         }
 
@@ -789,7 +801,7 @@ namespace entrhopi.HomeTab
         {
             if (items.Count == 0 && HasFailedFeed(url))
             {
-                return CreateMessageContent(HomeTabStrings.FeedBotCheck);
+                return CreateMessageContent(HomeTabStrings.FeedBotCheck, GetFeedPageUrl(url));
             }
 
             var root = new Panel();
@@ -797,7 +809,7 @@ namespace entrhopi.HomeTab
             return root;
         }
 
-        private static Control CreateMessageContent(string message)
+        private static Control CreateMessageContent(string message, string linkUrl = null)
         {
             var root = new Panel();
             var scrollPanel = new Panel()
@@ -821,9 +833,66 @@ namespace entrhopi.HomeTab
                 AutoSizeHeight = true
             };
 
-            scrollPanel.Resized += (sender, args) => LayoutDailiesMessage(scrollPanel, label, message);
-            root.Resized += (sender, args) => LayoutDailiesMessage(scrollPanel, label, message);
-            LayoutDailiesMessage(scrollPanel, label, message);
+            Label linkLabel = null;
+
+            if (!string.IsNullOrWhiteSpace(linkUrl))
+            {
+                linkLabel = new Label()
+                {
+                    Parent           = scrollPanel,
+                    Text             = linkUrl,
+                    Font             = Content.DefaultFont14,
+                    TextColor        = new Color(120, 200, 230),
+                    WrapText         = true,
+                    AutoSizeWidth    = false,
+                    AutoSizeHeight   = true,
+                    BasicTooltipText = HomeTabStrings.OpenInBrowser
+                };
+
+                linkLabel.Click += (sender, args) => OpenLink(linkUrl);
+            }
+
+            void LayoutMessage()
+            {
+                int width = GetPaddedContentWidth(root);
+                var wrapped = WrapTextForWidth(label, message, width);
+
+                label.WrapText = false;
+                if (label.Text != wrapped)
+                {
+                    label.Text = wrapped;
+                }
+
+                if (label.Width != width)
+                {
+                    label.Width = width;
+                }
+
+                RefreshWrappedLabel(label);
+                label.Location = new Point(10, 10);
+
+                if (linkLabel == null) return;
+
+                var wrappedLink = WrapTextForWidth(linkLabel, linkUrl, width);
+                linkLabel.WrapText = false;
+                if (linkLabel.Text != wrappedLink)
+                {
+                    linkLabel.Text = wrappedLink;
+                }
+
+                if (linkLabel.Width != width)
+                {
+                    linkLabel.Width = width;
+                }
+
+                RefreshWrappedLabel(linkLabel);
+                linkLabel.Location = new Point(10, label.Bottom + 8);
+            }
+
+            scrollPanel.Resized += (sender, args) => LayoutMessage();
+            root.Resized += (sender, args) => LayoutMessage();
+            scrollPanel.ContentResized += (sender, args) => LayoutMessage();
+            LayoutMessage();
 
             return root;
         }
