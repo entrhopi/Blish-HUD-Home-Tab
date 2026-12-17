@@ -65,7 +65,6 @@ namespace entrhopi.HomeTab
         private const string UpcomingEventsBlockId = "entrhopi.home.upcoming-events";
         private const int HeadingHeight = 36;
         private const int QuadrantGap = 8;
-        private const int MaxMenuEntries = 5;
         private const int FeedItemHeight = 60;
         private const int FeedDateWidth = 52;
         private const int HourlyRefreshMaxOffsetSeconds = 10 * 60;
@@ -119,6 +118,8 @@ namespace entrhopi.HomeTab
         private SettingEntry<string> _topRightBlock;
         private SettingEntry<string> _bottomLeftBlock;
         private SettingEntry<string> _bottomRightBlock;
+        private SettingEntry<int> _leftColumnSplit;
+        private SettingEntry<int> _rightColumnSplit;
         private bool _normalizingAssignments;
         private int _refreshVersion;
         private DateTime _nextHourlyFeedRefresh;
@@ -162,10 +163,24 @@ namespace entrhopi.HomeTab
                 () => HomeTabStrings.BottomRight,
                 () => HomeTabStrings.BottomRightDescription);
 
+            _leftColumnSplit = settings.DefineSetting(
+                "LeftColumnSplit",
+                40,
+                () => HomeTabStrings.LeftColumnSplit,
+                () => HomeTabStrings.LeftColumnSplitDescription);
+
+            _rightColumnSplit = settings.DefineSetting(
+                "RightColumnSplit",
+                50,
+                () => HomeTabStrings.RightColumnSplit,
+                () => HomeTabStrings.RightColumnSplitDescription);
+
             _topLeftBlock.SettingChanged += OnAssignmentChanged;
             _topRightBlock.SettingChanged += OnAssignmentChanged;
             _bottomLeftBlock.SettingChanged += OnAssignmentChanged;
             _bottomRightBlock.SettingChanged += OnAssignmentChanged;
+            _leftColumnSplit.SettingChanged += OnColumnSplitChanged;
+            _rightColumnSplit.SettingChanged += OnColumnSplitChanged;
         }
 
         public override IView GetSettingsView()
@@ -450,6 +465,8 @@ namespace entrhopi.HomeTab
                 _topRightBlock.Value = DailiesBlockId;
                 _bottomLeftBlock.Value = Gw2NewsBlockId;
                 _bottomRightBlock.Value = ModuleUpdatesBlockId;
+                _leftColumnSplit.Value = 40;
+                _rightColumnSplit.Value = 50;
             }
             finally
             {
@@ -458,6 +475,36 @@ namespace entrhopi.HomeTab
 
             AssignmentsChanged?.Invoke(this, EventArgs.Empty);
             _ = RefreshAssignmentsAsync();
+        }
+
+        internal int LeftColumnSplitPercent => _leftColumnSplit?.Value ?? 50;
+        internal int RightColumnSplitPercent => _rightColumnSplit?.Value ?? 50;
+
+        internal void SetLeftColumnSplit(int percent)
+        {
+            if (_leftColumnSplit != null && _leftColumnSplit.Value != percent)
+            {
+                _leftColumnSplit.Value = percent;
+            }
+        }
+
+        internal void SetRightColumnSplit(int percent)
+        {
+            if (_rightColumnSplit != null && _rightColumnSplit.Value != percent)
+            {
+                _rightColumnSplit.Value = percent;
+            }
+        }
+
+        private void OnColumnSplitChanged(object sender, ValueChangedEventArgs<int> e)
+        {
+            Overlay.QueueMainThreadUpdate(_ =>
+            {
+                if (_homeTabPanel != null)
+                {
+                    UpdateQuadrants(_homeTabPanel, _topLeftPanel, _topRightPanel, _bottomLeftPanel, _bottomRightPanel);
+                }
+            });
         }
 
         private SettingEntry<string> GetAssignmentSetting(HomeTabQuadrant quadrant)
@@ -1331,27 +1378,36 @@ namespace entrhopi.HomeTab
             return header;
         }
 
-        private static void UpdateQuadrants(Panel parent, Panel topLeft, Panel topRight, Panel bottomLeft, Panel bottomRight)
+        private void UpdateQuadrants(Panel parent, Panel topLeft, Panel topRight, Panel bottomLeft, Panel bottomRight)
         {
             var width  = parent.Width;
             var height = parent.Height;
-            var quadrantWidth  = Math.Max(0, (width - QuadrantGap) / 2);
-            var quadrantHeight = Math.Max(0, (height - QuadrantGap) / 2);
-            var rightColumnX   = quadrantWidth + QuadrantGap;
-            var bottomRowY     = quadrantHeight + QuadrantGap;
-            var bottomHeight   = Math.Max(0, height - bottomRowY);
+            var columnWidth = Math.Max(0, (width - QuadrantGap) / 2);
+            var rightColumnX = columnWidth + QuadrantGap;
+            var rightColumnWidth = Math.Max(0, width - rightColumnX);
+
+            var leftTopPercent  = MathHelper.Clamp(LeftColumnSplitPercent, 10, 90) / 100f;
+            var rightTopPercent = MathHelper.Clamp(RightColumnSplitPercent, 10, 90) / 100f;
+
+            var leftTopHeight  = Math.Max(0, (int)Math.Round((height - QuadrantGap) * leftTopPercent));
+            var leftBottomY    = leftTopHeight + QuadrantGap;
+            var leftBottomHeight = Math.Max(0, height - leftBottomY);
+
+            var rightTopHeight = Math.Max(0, (int)Math.Round((height - QuadrantGap) * rightTopPercent));
+            var rightBottomY   = rightTopHeight + QuadrantGap;
+            var rightBottomHeight = Math.Max(0, height - rightBottomY);
 
             topLeft.Location = Point.Zero;
-            topLeft.Size     = new Point(quadrantWidth, quadrantHeight);
+            topLeft.Size     = new Point(columnWidth, leftTopHeight);
+
+            bottomLeft.Location = new Point(0, leftBottomY);
+            bottomLeft.Size     = new Point(columnWidth, leftBottomHeight);
 
             topRight.Location = new Point(rightColumnX, 0);
-            topRight.Size     = new Point(quadrantWidth, quadrantHeight);
+            topRight.Size     = new Point(rightColumnWidth, rightTopHeight);
 
-            bottomLeft.Location = new Point(0, bottomRowY);
-            bottomLeft.Size     = new Point(quadrantWidth, bottomHeight);
-
-            bottomRight.Location = new Point(rightColumnX, bottomRowY);
-            bottomRight.Size     = new Point(Math.Max(0, width - rightColumnX), bottomHeight);
+            bottomRight.Location = new Point(rightColumnX, rightBottomY);
+            bottomRight.Size     = new Point(rightColumnWidth, rightBottomHeight);
         }
 
         private void BuildDailiesView(Panel parent)
@@ -1731,25 +1787,50 @@ namespace entrhopi.HomeTab
             var feedItems = items
                 .OrderByDescending(entry => entry.PublishedAt)
                 .Skip(skip)
-                .Take(MaxMenuEntries)
                 .ToList();
-
-            for (int i = 0; i < feedItems.Count; i++)
-            {
-                rows.Add(new FeedItemRow(feedItems[i], i % 2 == 0) { Parent = scrollPanel });
-            }
+            bool layingOut = false;
 
             void LayoutRows()
             {
-                int width = Math.Max(0, scrollPanel.Width);
-                int y = 0;
+                if (layingOut) return;
+                layingOut = true;
 
-                foreach (var row in rows)
+                try
                 {
-                    row.Width = width;
-                    row.Location = new Point(0, y);
-                    row.RecalculateLayout();
-                    y += row.Height;
+                    int desiredRows = FeedItemHeight > 0
+                        ? Math.Max(0, scrollPanel.Height / FeedItemHeight)
+                        : 0;
+                    desiredRows = Math.Min(desiredRows, feedItems.Count);
+
+                    while (rows.Count > desiredRows)
+                    {
+                        int lastIndex = rows.Count - 1;
+                        var last = rows[lastIndex];
+                        rows.RemoveAt(lastIndex);
+                        last.Parent = null;
+                        last.Dispose();
+                    }
+
+                    while (rows.Count < desiredRows)
+                    {
+                        int index = rows.Count;
+                        rows.Add(new FeedItemRow(feedItems[index], index % 2 == 0) { Parent = scrollPanel });
+                    }
+
+                    int width = Math.Max(0, scrollPanel.Width);
+                    int y = 0;
+
+                    foreach (var row in rows)
+                    {
+                        row.Width = width;
+                        row.Location = new Point(0, y);
+                        row.RecalculateLayout();
+                        y += row.Height;
+                    }
+                }
+                finally
+                {
+                    layingOut = false;
                 }
             }
 
@@ -1972,6 +2053,8 @@ namespace entrhopi.HomeTab
             _topRightBlock.SettingChanged -= OnAssignmentChanged;
             _bottomLeftBlock.SettingChanged -= OnAssignmentChanged;
             _bottomRightBlock.SettingChanged -= OnAssignmentChanged;
+            _leftColumnSplit.SettingChanged -= OnColumnSplitChanged;
+            _rightColumnSplit.SettingChanged -= OnColumnSplitChanged;
 
             RemoveModuleTab();
 

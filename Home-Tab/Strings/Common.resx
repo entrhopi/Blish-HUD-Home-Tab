@@ -41,6 +41,18 @@
   <data name="ResetConfig" xml:space="preserve">
     <value>Reset configuration</value>
   </data>
+  <data name="LeftColumnSplit" xml:space="preserve">
+    <value>Left column split</value>
+  </data>
+  <data name="LeftColumnSplitDescription" xml:space="preserve">
+    <value>Share of the left column height used by the top quadrant; the bottom quadrant uses the rest.</value>
+  </data>
+  <data name="RightColumnSplit" xml:space="preserve">
+    <value>Right column split</value>
+  </data>
+  <data name="RightColumnSplitDescription" xml:space="preserve">
+    <value>Share of the right column height used by the top quadrant; the bottom quadrant uses the rest.</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Top left</value>
   </data>
