@@ -8,6 +8,7 @@ Each quadrant can be assigned a block from the module settings:
 - Latest Game Update
 - GW2 News
 - Dailies
+- Blish Modules
 - Module Updates
 - New Modules
 - Upcoming Events

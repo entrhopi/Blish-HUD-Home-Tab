@@ -37,6 +37,7 @@ namespace entrhopi.HomeTab
         public static string Dailies => Get(nameof(Dailies));
         public static string ModuleUpdates => Get(nameof(ModuleUpdates));
         public static string NewModules => Get(nameof(NewModules));
+        public static string BlishModules => Get(nameof(BlishModules));
         public static string UpcomingEvents => Get(nameof(UpcomingEvents));
 
         public static string TopLeft => Get(nameof(TopLeft));

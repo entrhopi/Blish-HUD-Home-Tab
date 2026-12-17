@@ -53,6 +53,9 @@
   <data name="RightColumnSplitDescription" xml:space="preserve">
     <value>Anteil der rechten Spalte für den oberen Quadranten; der untere Quadrant nutzt den Rest.</value>
   </data>
+  <data name="BlishModules" xml:space="preserve">
+    <value>Blish-Module</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Oben links</value>
   </data>
