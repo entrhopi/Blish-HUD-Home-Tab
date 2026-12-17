@@ -62,11 +62,13 @@ namespace entrhopi.HomeTab
         private const string DailiesBlockId = "entrhopi.home.dailies";
         private const string ModuleUpdatesBlockId = "entrhopi.home.module-updates";
         private const string NewModulesBlockId = "entrhopi.home.new-modules";
+        private const string BlishModulesBlockId = "entrhopi.home.blish-modules";
         private const string UpcomingEventsBlockId = "entrhopi.home.upcoming-events";
         private const int HeadingHeight = 36;
         private const int QuadrantGap = 8;
         private const int FeedItemHeight = 60;
         private const int FeedDateWidth = 52;
+        private const int ModuleTabStripHeight = 36;
         private const int HourlyRefreshMaxOffsetSeconds = 10 * 60;
 
         private static readonly Color ActiveTabColor = Color.FromNonPremultiplied(55, 55, 55, 255);
@@ -121,6 +123,7 @@ namespace entrhopi.HomeTab
         private SettingEntry<int> _leftColumnSplit;
         private SettingEntry<int> _rightColumnSplit;
         private bool _normalizingAssignments;
+        private bool _blishModulesShowNewModules;
         private int _refreshVersion;
         private DateTime _nextHourlyFeedRefresh;
         private readonly Random _refreshRandom = new Random();
@@ -159,7 +162,7 @@ namespace entrhopi.HomeTab
 
             _bottomRightBlock = settings.DefineSetting(
                 "BottomRightBlock",
-                ModuleUpdatesBlockId,
+                BlishModulesBlockId,
                 () => HomeTabStrings.BottomRight,
                 () => HomeTabStrings.BottomRightDescription);
 
@@ -464,7 +467,7 @@ namespace entrhopi.HomeTab
                 _topLeftBlock.Value = LatestNewsBlockId;
                 _topRightBlock.Value = DailiesBlockId;
                 _bottomLeftBlock.Value = Gw2NewsBlockId;
-                _bottomRightBlock.Value = ModuleUpdatesBlockId;
+                _bottomRightBlock.Value = BlishModulesBlockId;
                 _leftColumnSplit.Value = 40;
                 _rightColumnSplit.Value = 50;
             }
@@ -626,13 +629,13 @@ namespace entrhopi.HomeTab
                 tasks.Add(EnsureFeedLoadedAsync(url, _gameUpdates, preserveHtmlLines: true));
             }
 
-            if (assigned.Contains(ModuleUpdatesBlockId))
+            if (assigned.Contains(ModuleUpdatesBlockId) || assigned.Contains(BlishModulesBlockId))
             {
                 ApplyCachedFeed(ModuleUpdatesFeedUrl, _moduleUpdates);
                 tasks.Add(EnsureFeedLoadedAsync(ModuleUpdatesFeedUrl, _moduleUpdates));
             }
 
-            if (assigned.Contains(NewModulesBlockId))
+            if (assigned.Contains(NewModulesBlockId) || assigned.Contains(BlishModulesBlockId))
             {
                 ApplyCachedFeed(NewModulesFeedUrl, _newModules);
                 tasks.Add(EnsureFeedLoadedAsync(NewModulesFeedUrl, _newModules));
@@ -769,6 +772,7 @@ namespace entrhopi.HomeTab
                 new HomeTabBlock(DailiesBlockId, HomeTabStrings.Dailies, CreateDailiesContent),
                 new HomeTabBlock(ModuleUpdatesBlockId, HomeTabStrings.ModuleUpdates, CreateModuleUpdatesContent),
                 new HomeTabBlock(NewModulesBlockId, HomeTabStrings.NewModules, CreateNewModulesContent),
+                new HomeTabBlock(BlishModulesBlockId, HomeTabStrings.BlishModules, CreateBlishModulesContent),
                 new HomeTabBlock(UpcomingEventsBlockId, HomeTabStrings.UpcomingEvents, CreateUpcomingEventsContent)
             };
 
@@ -859,12 +863,101 @@ namespace entrhopi.HomeTab
             return CreateFeedMenuContent(_newModules, NewModulesFeedUrl);
         }
 
+        private Control CreateBlishModulesContent()
+        {
+            var root = new Panel();
+            var tabStrip = new FlowPanel()
+            {
+                Parent              = root,
+                Location            = Point.Zero,
+                WidthSizingMode     = SizingMode.Fill,
+                Height              = ModuleTabStripHeight,
+                FlowDirection       = ControlFlowDirection.SingleLeftToRight,
+                ControlPadding      = new Vector2(4, 0),
+                OuterControlPadding = new Vector2(8, 4)
+            };
+
+            var moduleUpdatesTab = CreateModuleTab(tabStrip, HomeTabStrings.ModuleUpdates);
+            var newModulesTab = CreateModuleTab(tabStrip, HomeTabStrings.NewModules);
+
+            var contentPanel = new Panel()
+            {
+                Parent           = root,
+                Location         = new Point(0, ModuleTabStripHeight),
+                WidthSizingMode  = SizingMode.Fill,
+                HeightSizingMode = SizingMode.Fill
+            };
+
+            var moduleUpdatesContent = CreateFeedMenuContent(_moduleUpdates, ModuleUpdatesFeedUrl);
+            moduleUpdatesContent.Parent           = contentPanel;
+            moduleUpdatesContent.Location         = Point.Zero;
+            moduleUpdatesContent.WidthSizingMode  = SizingMode.Fill;
+            moduleUpdatesContent.HeightSizingMode = SizingMode.Fill;
+
+            var newModulesContent = CreateFeedMenuContent(_newModules, NewModulesFeedUrl);
+            newModulesContent.Parent           = contentPanel;
+            newModulesContent.Location         = Point.Zero;
+            newModulesContent.WidthSizingMode  = SizingMode.Fill;
+            newModulesContent.HeightSizingMode = SizingMode.Fill;
+            newModulesContent.Visible          = false;
+
+            newModulesTab.Click += (sender, args) =>
+            {
+                _blishModulesShowNewModules = true;
+                SelectBlishModulesTab(newModulesTab, newModulesContent, moduleUpdatesTab, moduleUpdatesContent);
+            };
+
+            moduleUpdatesTab.Click += (sender, args) =>
+            {
+                _blishModulesShowNewModules = false;
+                SelectBlishModulesTab(moduleUpdatesTab, moduleUpdatesContent, newModulesTab, newModulesContent);
+            };
+
+            if (_blishModulesShowNewModules)
+            {
+                SelectBlishModulesTab(newModulesTab, newModulesContent, moduleUpdatesTab, moduleUpdatesContent);
+            }
+            else
+            {
+                SelectBlishModulesTab(moduleUpdatesTab, moduleUpdatesContent, newModulesTab, newModulesContent);
+            }
+
+            return root;
+        }
+
+        private static Label CreateModuleTab(FlowPanel tabStrip, string text)
+        {
+            int textWidth = (int)Math.Ceiling(Content.DefaultFont14.MeasureString(text).Width);
+            int width = Math.Max(110, textWidth + 24);
+
+            return new Label()
+            {
+                Parent          = tabStrip,
+                Text            = text,
+                Font            = Content.DefaultFont14,
+                Size            = new Point(width, StandardButton.STANDARD_CONTROL_HEIGHT),
+                TextColor       = Color.LightGray,
+                BackgroundColor = Color.Transparent
+            };
+        }
+
+        private static void SelectBlishModulesTab(Label selectedTab, Panel selectedPanel, Label otherTab, Panel otherPanel)
+        {
+            selectedTab.BackgroundColor = ActiveTabColor;
+            selectedTab.TextColor       = Color.White;
+            otherTab.BackgroundColor    = Color.Transparent;
+            otherTab.TextColor          = Color.LightGray;
+
+            selectedPanel.Visible = true;
+            otherPanel.Visible    = false;
+        }
+
         private Control CreateUpcomingEventsContent()
         {
             return CreateFeedMenuContent(_upcomingEvents, GetUpcomingEventsFeedUrl());
         }
 
-        private Control CreateFeedMenuContent(List<RssItem> items, string url)
+        private Panel CreateFeedMenuContent(List<RssItem> items, string url)
         {
             if (items.Count == 0 && HasFailedFeed(url))
             {
@@ -876,7 +969,7 @@ namespace entrhopi.HomeTab
             return root;
         }
 
-        private static Control CreateMessageContent(string message, string linkUrl = null)
+        private static Panel CreateMessageContent(string message, string linkUrl = null)
         {
             var root = new Panel();
             var scrollPanel = new Panel()

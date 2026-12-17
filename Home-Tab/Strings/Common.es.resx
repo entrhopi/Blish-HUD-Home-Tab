@@ -53,6 +53,9 @@
   <data name="RightColumnSplitDescription" xml:space="preserve">
     <value>Porcentaje de la altura de la columna derecha para el cuadrante superior; el inferior usa el resto.</value>
   </data>
+  <data name="BlishModules" xml:space="preserve">
+    <value>Módulos de Blish</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Arriba a la izquierda</value>
   </data>

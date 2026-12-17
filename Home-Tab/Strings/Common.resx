@@ -53,6 +53,9 @@
   <data name="RightColumnSplitDescription" xml:space="preserve">
     <value>Share of the right column height used by the top quadrant; the bottom quadrant uses the rest.</value>
   </data>
+  <data name="BlishModules" xml:space="preserve">
+    <value>Blish Modules</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Top left</value>
   </data>
