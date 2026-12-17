@@ -35,6 +35,9 @@
   <data name="UpcomingEvents" xml:space="preserve">
     <value>Anstehende Termine</value>
   </data>
+  <data name="FeedBotCheck" xml:space="preserve">
+    <value>Der RSS-Feed ist derzeit nicht erreichbar. Es wird automatisch erneut versucht.</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Oben links</value>
   </data>

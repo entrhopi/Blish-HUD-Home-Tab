@@ -35,6 +35,9 @@
   <data name="UpcomingEvents" xml:space="preserve">
     <value>Événements à venir</value>
   </data>
+  <data name="FeedBotCheck" xml:space="preserve">
+    <value>Le flux RSS est actuellement inaccessible. Nouvelle tentative automatique en cours.</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>En haut à gauche</value>
   </data>

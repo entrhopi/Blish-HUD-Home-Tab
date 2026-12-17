@@ -64,6 +64,7 @@ namespace entrhopi.HomeTab
         public static string UnavailableBlockMessage => Get(nameof(UnavailableBlockMessage));
         public static string BlockFailedMessage => Get(nameof(BlockFailedMessage));
         public static string BlockNoContentMessage => Get(nameof(BlockNoContentMessage));
+        public static string FeedBotCheck => Get(nameof(FeedBotCheck));
 
         public static string DailiesNoTokenNoCharacter => Get(nameof(DailiesNoTokenNoCharacter));
         public static string DailiesNoToken => Get(nameof(DailiesNoToken));
