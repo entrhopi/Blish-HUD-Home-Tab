@@ -41,6 +41,18 @@
   <data name="ResetConfig" xml:space="preserve">
     <value>Konfiguration zurücksetzen</value>
   </data>
+  <data name="LeftColumnSplit" xml:space="preserve">
+    <value>Teilung linke Spalte</value>
+  </data>
+  <data name="LeftColumnSplitDescription" xml:space="preserve">
+    <value>Anteil der linken Spalte für den oberen Quadranten; der untere Quadrant nutzt den Rest.</value>
+  </data>
+  <data name="RightColumnSplit" xml:space="preserve">
+    <value>Teilung rechte Spalte</value>
+  </data>
+  <data name="RightColumnSplitDescription" xml:space="preserve">
+    <value>Anteil der rechten Spalte für den oberen Quadranten; der untere Quadrant nutzt den Rest.</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Oben links</value>
   </data>

@@ -41,6 +41,18 @@
   <data name="ResetConfig" xml:space="preserve">
     <value>Restablecer configuración</value>
   </data>
+  <data name="LeftColumnSplit" xml:space="preserve">
+    <value>División de la columna izquierda</value>
+  </data>
+  <data name="LeftColumnSplitDescription" xml:space="preserve">
+    <value>Porcentaje de la altura de la columna izquierda para el cuadrante superior; el inferior usa el resto.</value>
+  </data>
+  <data name="RightColumnSplit" xml:space="preserve">
+    <value>División de la columna derecha</value>
+  </data>
+  <data name="RightColumnSplitDescription" xml:space="preserve">
+    <value>Porcentaje de la altura de la columna derecha para el cuadrante superior; el inferior usa el resto.</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Arriba a la izquierda</value>
   </data>
