@@ -38,6 +38,9 @@
   <data name="FeedBotCheck" xml:space="preserve">
     <value>El feed RSS no está disponible actualmente. Se reintentará automáticamente.</value>
   </data>
+  <data name="ResetConfig" xml:space="preserve">
+    <value>Restablecer configuración</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Arriba a la izquierda</value>
   </data>
