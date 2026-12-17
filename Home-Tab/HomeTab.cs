@@ -49,6 +49,7 @@ namespace entrhopi.HomeTab
         private const string ModuleUpdatesFeedUrl = "https://pkgs.blishhud.com/module-updates.xml";
         private const string GuildWarsFeedUrl = "https://www.guildwars2.com/en/feed/";
         private const string GameUpdatesFeedUrl = "https://en-forum.guildwars2.com/forum/6-game-update-notes.xml/";
+        private const string UpcomingEventsFeedUrl = "https://en-forum.guildwars2.com/events/events.xml";
         private const string DailiesUrl = "https://api.guildwars2.com/v2/account/wizardsvault/daily";
         private const string NoneBlockId = "";
         private const string LatestNewsBlockId = "entrhopi.home.latest-news";
@@ -57,6 +58,7 @@ namespace entrhopi.HomeTab
         private const string DailiesBlockId = "entrhopi.home.dailies";
         private const string ModuleUpdatesBlockId = "entrhopi.home.module-updates";
         private const string NewModulesBlockId = "entrhopi.home.new-modules";
+        private const string UpcomingEventsBlockId = "entrhopi.home.upcoming-events";
         private const int HeadingHeight = 36;
         private const int QuadrantGap = 8;
         private const int MaxMenuEntries = 5;
@@ -85,6 +87,7 @@ namespace entrhopi.HomeTab
         private readonly List<RssItem> _moduleUpdates = new List<RssItem>();
         private readonly List<RssItem> _guildWarsNews = new List<RssItem>();
         private readonly List<RssItem> _gameUpdates = new List<RssItem>();
+        private readonly List<RssItem> _upcomingEvents = new List<RssItem>();
         private readonly List<string> _dailies = new List<string>();
         private readonly Dictionary<string, Task> _feedLoads = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
         private string _dailiesMessage = string.Empty;
@@ -363,6 +366,11 @@ namespace entrhopi.HomeTab
                 tasks.Add(EnsureFeedLoadedAsync(NewModulesFeedUrl, _newModules));
             }
 
+            if (assigned.Contains(UpcomingEventsBlockId))
+            {
+                tasks.Add(EnsureFeedLoadedAsync(GetUpcomingEventsFeedUrl(), _upcomingEvents));
+            }
+
             if (assigned.Contains(DailiesBlockId))
             {
                 tasks.Add(EnsureDailiesLoadedAsync());
@@ -421,6 +429,17 @@ namespace entrhopi.HomeTab
             }
         }
 
+        private static string GetUpcomingEventsFeedUrl()
+        {
+            switch (Overlay.UserLocale.Value)
+            {
+                case Locale.German: return "https://de-forum.guildwars2.com/events/events.xml";
+                case Locale.French: return "https://fr-forum.guildwars2.com/events/events.xml";
+                case Locale.Spanish: return "https://es-forum.guildwars2.com/events/events.xml";
+                default: return UpcomingEventsFeedUrl;
+            }
+        }
+
         private static string GetApiLanguageCode()
         {
             switch (Overlay.UserLocale.Value)
@@ -441,7 +460,8 @@ namespace entrhopi.HomeTab
                 new HomeTabBlock(Gw2NewsBlockId, HomeTabStrings.Gw2News, CreateGw2NewsContent),
                 new HomeTabBlock(DailiesBlockId, HomeTabStrings.Dailies, CreateDailiesContent),
                 new HomeTabBlock(ModuleUpdatesBlockId, HomeTabStrings.ModuleUpdates, CreateModuleUpdatesContent),
-                new HomeTabBlock(NewModulesBlockId, HomeTabStrings.NewModules, CreateNewModulesContent)
+                new HomeTabBlock(NewModulesBlockId, HomeTabStrings.NewModules, CreateNewModulesContent),
+                new HomeTabBlock(UpcomingEventsBlockId, HomeTabStrings.UpcomingEvents, CreateUpcomingEventsContent)
             };
 
             try
@@ -516,6 +536,13 @@ namespace entrhopi.HomeTab
         {
             var root = new Panel();
             BuildFeedMenu(root, _newModules);
+            return root;
+        }
+
+        private Control CreateUpcomingEventsContent()
+        {
+            var root = new Panel();
+            BuildFeedMenu(root, _upcomingEvents);
             return root;
         }
 
@@ -667,6 +694,7 @@ namespace entrhopi.HomeTab
 
             _guildWarsNews.Clear();
             _gameUpdates.Clear();
+            _upcomingEvents.Clear();
 
             _dailies.Clear();
             _dailiesLoaded = false;
