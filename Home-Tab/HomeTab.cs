@@ -15,6 +15,7 @@ using Gw2Sharp.WebApi.Http;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using MonoGame.Extended.BitmapFonts;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
@@ -52,7 +53,7 @@ namespace entrhopi.HomeTab
         private const string ModuleUpdatesFeedUrl = "https://pkgs.blishhud.com/module-updates.xml";
         private const string GuildWarsFeedUrl = "https://www.guildwars2.com/en/feed/";
         private const string GameUpdatesFeedUrl = "https://en-forum.guildwars2.com/forum/6-game-update-notes.xml/";
-        private const string UpcomingEventsFeedUrl = "https://en-forum.guildwars2.com/events/events.xml";
+        private const string UpcomingEventsFeedUrl = "https://en-forum.guildwars2.com/events/events.xml/";
         private const string DailiesUrl = "https://api.guildwars2.com/v2/account/wizardsvault/daily";
         private const string NoneBlockId = "";
         private const string LatestNewsBlockId = "entrhopi.home.latest-news";
@@ -73,7 +74,6 @@ namespace entrhopi.HomeTab
         private static readonly AsyncTexture2D FeedItemFadeTexture = AsyncTexture2D.FromAssetId(156044);
 
         private static readonly XNamespace DcNamespace = "http://purl.org/dc/elements/1.1/";
-        private static readonly Regex BotCheckRegex = new Regex(@"__cf_chl|cf_chl_opt|challenge-platform|Just a moment", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex HtmlTagRegex = new Regex(@"<[^>]+>", RegexOptions.Compiled);
         private static readonly Regex HtmlBreakRegex = new Regex(@"<\s*(br|/p|/div|/h[1-6]|/li|/tr)\s*/?>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex HtmlWhitespaceRegex = new Regex(@"[ \t\f\v]+", RegexOptions.Compiled);
@@ -98,8 +98,10 @@ namespace entrhopi.HomeTab
         private readonly List<RssItem> _upcomingEvents = new List<RssItem>();
         private readonly List<string> _dailies = new List<string>();
         private readonly Dictionary<string, Task<bool>> _feedLoads = new Dictionary<string, Task<bool>>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, FeedRetryInfo> _feedRetries = new Dictionary<string, FeedRetryInfo>(StringComparer.OrdinalIgnoreCase);
-        private readonly CookieContainer _feedCookies = new CookieContainer();
+        private readonly HashSet<string> _failedFeeds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<RssItem>> _feedCache = new Dictionary<string, List<RssItem>>(StringComparer.OrdinalIgnoreCase);
+        private readonly object _feedCacheLock = new object();
+        private string _cacheDirectory;
         private string _dailiesMessage = string.Empty;
         private Panel _dailiesPanel;
         private Panel _homeTabPanel;
@@ -121,6 +123,10 @@ namespace entrhopi.HomeTab
         private int _refreshVersion;
         private DateTime _nextHourlyFeedRefresh;
         private readonly Random _refreshRandom = new Random();
+        private readonly Random _feedStaggerRandom = new Random();
+        private readonly object _feedStartLock = new object();
+        private DateTime _nextFeedRequestStartUtc = DateTime.MinValue;
+        private bool _feedsDirty;
 
         internal event EventHandler AssignmentsChanged;
         internal event EventHandler BlocksChanged;
@@ -170,121 +176,187 @@ namespace entrhopi.HomeTab
         protected override void Initialize()
         {
             _homeIcon = ContentsManager.GetTexture("255369.png");
+            _cacheDirectory = DirectoriesManager.GetFullDirectoryPath("hometab");
+            LoadFeedCache();
         }
 
-        protected override async Task LoadAsync()
+        protected override Task LoadAsync()
         {
-            await EnsureAssignedBlockDataAsync().ConfigureAwait(false);
+            _ = LoadAssignedBlockDataInBackgroundAsync();
+            return Task.CompletedTask;
+        }
+
+        private async Task LoadAssignedBlockDataInBackgroundAsync()
+        {
+            try
+            {
+                await EnsureAssignedBlockDataAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "Failed to load Home Tab block data.");
+            }
+        }
+
+        private async Task WaitForFeedRequestSlotAsync()
+        {
+            DateTime startAt;
+
+            lock (_feedStartLock)
+            {
+                var now = DateTime.UtcNow;
+                var earliest = _nextFeedRequestStartUtc > now ? _nextFeedRequestStartUtc : now;
+                startAt = earliest;
+                _nextFeedRequestStartUtc = earliest.AddSeconds(_feedStaggerRandom.Next(5, 16));
+            }
+
+            var delay = startAt - DateTime.UtcNow;
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay).ConfigureAwait(false);
+            }
         }
 
         private async Task<bool> LoadFeed(string url, List<RssItem> target, bool preserveHtmlLines = false)
         {
             try
             {
-                using (var client = new CookieAwareWebClient(_feedCookies))
+                await WaitForFeedRequestSlotAsync().ConfigureAwait(false);
+
+                using (var client = new WebClient())
                 {
                     // WebClient defaults to the system ANSI codepage on .NET Framework,
                     // which corrupts UTF-8 feed content such as German umlauts.
                     client.Encoding = Encoding.UTF8;
-                    client.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-                    client.Headers[HttpRequestHeader.Accept] = "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5";
-                    client.Headers[HttpRequestHeader.CacheControl] = "no-cache";
 
                     var xml = await client.DownloadStringTaskAsync(url).ConfigureAwait(false);
 
-                    if (IsBotCheck(xml))
+                    if (ParseFeed(xml, url, target, preserveHtmlLines))
                     {
-                        Logger.Warn("Feed request to {url} returned a bot-check page.", url);
-                        return false;
+                        CacheFeedItems(url, target);
+                        return true;
                     }
-
-                    return ParseFeed(xml, url, target, preserveHtmlLines);
                 }
-            }
-            catch (WebException ex)
-            {
-                if (IsBotCheck(ReadResponseBody(ex)))
-                {
-                    Logger.Warn("Feed request to {url} was blocked by a bot check ({status}).", url, ex.Status);
-                }
-                else
-                {
-                    Logger.Warn(ex, "Failed to load RSS feed from {url}.", url);
-                }
-
-                return false;
             }
             catch (Exception ex)
             {
                 Logger.Warn(ex, "Failed to load RSS feed from {url}.", url);
-                return false;
-            }
-        }
-
-        private static bool IsBotCheck(string content)
-        {
-            if (string.IsNullOrWhiteSpace(content)) return false;
-            if (content.IndexOf("<rss", StringComparison.OrdinalIgnoreCase) >= 0
-             || content.IndexOf("<channel", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return false;
             }
 
-            return BotCheckRegex.IsMatch(content);
+            return false;
         }
 
-        private static string ReadResponseBody(WebException ex)
+        private string FeedCachePath => string.IsNullOrWhiteSpace(_cacheDirectory)
+            ? null
+            : Path.Combine(_cacheDirectory, "feed-cache.json");
+
+        private void LoadFeedCache()
         {
+            var path = FeedCachePath;
+            if (path == null || !File.Exists(path)) return;
+
             try
             {
-                if (ex?.Response == null) return string.Empty;
+                var json = File.ReadAllText(path, Encoding.UTF8);
+                var cache = JsonConvert.DeserializeObject<Dictionary<string, List<RssItem>>>(json);
 
-                using (var stream = ex.Response.GetResponseStream())
+                if (cache == null) return;
+
+                lock (_feedCacheLock)
                 {
-                    if (stream == null) return string.Empty;
+                    _feedCache.Clear();
 
-                    using (var reader = new StreamReader(stream, Encoding.UTF8))
+                    foreach (var entry in cache)
                     {
-                        return reader.ReadToEnd();
+                        if (entry.Value != null)
+                        {
+                            _feedCache[entry.Key] = entry.Value;
+                        }
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                return string.Empty;
+                Logger.Warn(ex, "Failed to load the feed cache.");
             }
         }
 
-        private sealed class FeedRetryInfo
+        private void SaveFeedCache()
         {
-            public string       Url               { get; set; }
-            public List<RssItem> Target           { get; set; }
-            public bool         PreserveHtmlLines { get; set; }
-            public string[]     BlockIds          { get; set; }
-            public int          RetryCount        { get; set; }
-            public bool         Loading           { get; set; }
-            public DateTime     NextAttempt       { get; set; }
-        }
+            var path = FeedCachePath;
+            if (path == null) return;
 
-        private sealed class CookieAwareWebClient : WebClient
-        {
-            private readonly CookieContainer _cookies;
-
-            public CookieAwareWebClient(CookieContainer cookies)
+            try
             {
-                _cookies = cookies;
-            }
-
-            protected override WebRequest GetWebRequest(Uri address)
-            {
-                var request = base.GetWebRequest(address);
-                if (request is HttpWebRequest httpRequest)
+                string json;
+                lock (_feedCacheLock)
                 {
-                    httpRequest.CookieContainer = _cookies;
+                    json = JsonConvert.SerializeObject(_feedCache);
                 }
 
-                return request;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var tempPath = path + ".tmp";
+                File.WriteAllText(tempPath, json, new UTF8Encoding(false));
+
+                if (File.Exists(path))
+                {
+                    File.Replace(tempPath, path, null);
+                }
+                else
+                {
+                    File.Move(tempPath, path);
+                }
             }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "Failed to save the feed cache.");
+            }
+        }
+
+        private static RssItem CloneRssItem(RssItem item)
+        {
+            return new RssItem()
+            {
+                Title       = item.Title,
+                Link        = item.Link,
+                Published   = item.Published,
+                PublishedAt = item.PublishedAt,
+                Author      = item.Author,
+                Description = item.Description
+            };
+        }
+
+        private void CacheFeedItems(string url, List<RssItem> items)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return;
+
+            lock (_feedCacheLock)
+            {
+                _feedCache[url] = items.Select(CloneRssItem).ToList();
+            }
+
+            SaveFeedCache();
+        }
+
+        private void ApplyCachedFeed(string url, List<RssItem> target)
+        {
+            if (target.Count > 0 || string.IsNullOrWhiteSpace(url)) return;
+
+            List<RssItem> cached;
+
+            lock (_feedCacheLock)
+            {
+                if (!_feedCache.TryGetValue(url, out cached) || cached.Count == 0)
+                {
+                    return;
+                }
+
+                cached = cached.Select(CloneRssItem).ToList();
+            }
+
+            target.Clear();
+            target.AddRange(cached);
+            _feedsDirty = true;
         }
 
         private async Task LoadDailies()
@@ -457,9 +529,9 @@ namespace entrhopi.HomeTab
                 _feedLoads.Clear();
             }
 
-            lock (_feedRetries)
+            lock (_failedFeeds)
             {
-                _feedRetries.Clear();
+                _failedFeeds.Clear();
             }
 
             await RefreshAssignmentsAsync().ConfigureAwait(false);
@@ -475,47 +547,35 @@ namespace entrhopi.HomeTab
 
             if (assigned.Contains(LatestNewsBlockId) || assigned.Contains(Gw2NewsBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(
-                    GetGuildWarsFeedUrl(),
-                    _guildWarsNews,
-                    preserveHtmlLines: false,
-                    blockIds: new[] { LatestNewsBlockId, Gw2NewsBlockId }));
+                var url = GetGuildWarsFeedUrl();
+                ApplyCachedFeed(url, _guildWarsNews);
+                tasks.Add(EnsureFeedLoadedAsync(url, _guildWarsNews));
             }
 
             if (assigned.Contains(LatestGameUpdateBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(
-                    GetGameUpdatesFeedUrl(),
-                    _gameUpdates,
-                    preserveHtmlLines: true,
-                    blockIds: new[] { LatestGameUpdateBlockId }));
+                var url = GetGameUpdatesFeedUrl();
+                ApplyCachedFeed(url, _gameUpdates);
+                tasks.Add(EnsureFeedLoadedAsync(url, _gameUpdates, preserveHtmlLines: true));
             }
 
             if (assigned.Contains(ModuleUpdatesBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(
-                    ModuleUpdatesFeedUrl,
-                    _moduleUpdates,
-                    preserveHtmlLines: false,
-                    blockIds: new[] { ModuleUpdatesBlockId }));
+                ApplyCachedFeed(ModuleUpdatesFeedUrl, _moduleUpdates);
+                tasks.Add(EnsureFeedLoadedAsync(ModuleUpdatesFeedUrl, _moduleUpdates));
             }
 
             if (assigned.Contains(NewModulesBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(
-                    NewModulesFeedUrl,
-                    _newModules,
-                    preserveHtmlLines: false,
-                    blockIds: new[] { NewModulesBlockId }));
+                ApplyCachedFeed(NewModulesFeedUrl, _newModules);
+                tasks.Add(EnsureFeedLoadedAsync(NewModulesFeedUrl, _newModules));
             }
 
             if (assigned.Contains(UpcomingEventsBlockId))
             {
-                tasks.Add(EnsureFeedLoadedAsync(
-                    GetUpcomingEventsFeedUrl(),
-                    _upcomingEvents,
-                    preserveHtmlLines: false,
-                    blockIds: new[] { UpcomingEventsBlockId }));
+                var url = GetUpcomingEventsFeedUrl();
+                ApplyCachedFeed(url, _upcomingEvents);
+                tasks.Add(EnsureFeedLoadedAsync(url, _upcomingEvents));
             }
 
             if (assigned.Contains(DailiesBlockId))
@@ -526,7 +586,7 @@ namespace entrhopi.HomeTab
             await Task.WhenAll(tasks).ConfigureAwait(false);
         }
 
-        private async Task EnsureFeedLoadedAsync(string url, List<RssItem> target, bool preserveHtmlLines = false, string[] blockIds = null)
+        private async Task EnsureFeedLoadedAsync(string url, List<RssItem> target, bool preserveHtmlLines = false)
         {
             Task<bool> loadTask;
 
@@ -541,115 +601,37 @@ namespace entrhopi.HomeTab
 
             bool success = await loadTask.ConfigureAwait(false);
 
-            if (success)
+            lock (_failedFeeds)
             {
-                lock (_feedRetries)
-                {
-                    _feedRetries.Remove(url);
-                }
-
-                return;
-            }
-
-            lock (_feedLoads)
-            {
-                if (_feedLoads.TryGetValue(url, out var currentTask) && ReferenceEquals(currentTask, loadTask))
-                {
-                    _feedLoads.Remove(url);
-                }
-            }
-
-            lock (_feedRetries)
-            {
-                if (!_feedRetries.TryGetValue(url, out var retry))
-                {
-                    retry = new FeedRetryInfo()
-                    {
-                        Url               = url,
-                        Target            = target,
-                        PreserveHtmlLines = preserveHtmlLines,
-                        BlockIds          = blockIds ?? new string[0]
-                    };
-
-                    _feedRetries[url] = retry;
-                    ScheduleFeedRetry(retry);
-                }
-                else
-                {
-                    retry.Target            = target;
-                    retry.PreserveHtmlLines = preserveHtmlLines;
-
-                    if (blockIds != null)
-                    {
-                        retry.BlockIds = blockIds;
-                    }
-
-                    if (retry.NextAttempt == DateTime.MinValue)
-                    {
-                        ScheduleFeedRetry(retry);
-                    }
-                }
-            }
-        }
-
-        private static void ScheduleFeedRetry(FeedRetryInfo retry)
-        {
-            retry.RetryCount = Math.Min(retry.RetryCount + 1, 3);
-
-            int delaySeconds;
-            switch (retry.RetryCount)
-            {
-                case 1: delaySeconds = 60; break;
-                case 2: delaySeconds = 300; break;
-                default: delaySeconds = 900; break;
-            }
-
-            retry.NextAttempt = DateTime.UtcNow.AddSeconds(delaySeconds);
-        }
-
-        private async Task RetryFeedAsync(FeedRetryInfo retry)
-        {
-            bool success = false;
-
-            try
-            {
-                success = await LoadFeed(retry.Url, retry.Target, retry.PreserveHtmlLines).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn(ex, "Failed to retry RSS feed {url}.", retry.Url);
-            }
-
-            lock (_feedRetries)
-            {
-                retry.Loading = false;
-
                 if (success)
                 {
-                    _feedRetries.Remove(retry.Url);
+                    _failedFeeds.Remove(url);
                 }
                 else
                 {
-                    ScheduleFeedRetry(retry);
+                    _failedFeeds.Add(url);
                 }
             }
 
-            if (success)
+            if (!success)
             {
                 lock (_feedLoads)
                 {
-                    _feedLoads[retry.Url] = Task.FromResult(true);
+                    if (_feedLoads.TryGetValue(url, out var currentTask) && ReferenceEquals(currentTask, loadTask))
+                    {
+                        _feedLoads.Remove(url);
+                    }
                 }
-
-                Overlay.QueueMainThreadUpdate(_ => RebuildHomeTab());
             }
+
+            _feedsDirty = true;
         }
 
-        private bool HasPendingFeedRetry(string url)
+        private bool HasFailedFeed(string url)
         {
-            lock (_feedRetries)
+            lock (_failedFeeds)
             {
-                return _feedRetries.ContainsKey(url);
+                return _failedFeeds.Contains(url);
             }
         }
 
@@ -692,9 +674,9 @@ namespace entrhopi.HomeTab
         {
             switch (Overlay.UserLocale.Value)
             {
-                case Locale.German: return "https://de-forum.guildwars2.com/events/events.xml";
-                case Locale.French: return "https://fr-forum.guildwars2.com/events/events.xml";
-                case Locale.Spanish: return "https://es-forum.guildwars2.com/events/events.xml";
+                case Locale.German: return "https://de-forum.guildwars2.com/events/events.xml/";
+                case Locale.French: return "https://fr-forum.guildwars2.com/events/events.xml/";
+                case Locale.Spanish: return "https://es-forum.guildwars2.com/events/events.xml/";
                 default: return UpcomingEventsFeedUrl;
             }
         }
@@ -754,7 +736,7 @@ namespace entrhopi.HomeTab
         {
             var root = new Panel();
             var item = _guildWarsNews.OrderByDescending(entry => entry.PublishedAt).FirstOrDefault();
-            var emptyMessage = item == null && HasPendingFeedRetry(GetGuildWarsFeedUrl())
+            var emptyMessage = item == null && HasFailedFeed(GetGuildWarsFeedUrl())
                 ? HomeTabStrings.FeedBotCheck
                 : HomeTabStrings.NoNewsAvailable;
 
@@ -766,7 +748,7 @@ namespace entrhopi.HomeTab
         {
             var root = new Panel();
             var item = _gameUpdates.OrderByDescending(entry => entry.PublishedAt).FirstOrDefault();
-            var emptyMessage = item == null && HasPendingFeedRetry(GetGameUpdatesFeedUrl())
+            var emptyMessage = item == null && HasFailedFeed(GetGameUpdatesFeedUrl())
                 ? HomeTabStrings.FeedBotCheck
                 : HomeTabStrings.NoGameUpdatesAvailable;
 
@@ -805,7 +787,7 @@ namespace entrhopi.HomeTab
 
         private Control CreateFeedMenuContent(List<RssItem> items, string url)
         {
-            if (items.Count == 0 && HasPendingFeedRetry(url))
+            if (items.Count == 0 && HasFailedFeed(url))
             {
                 return CreateMessageContent(HomeTabStrings.FeedBotCheck);
             }
@@ -963,9 +945,9 @@ namespace entrhopi.HomeTab
                 _feedLoads.Clear();
             }
 
-            lock (_feedRetries)
+            lock (_failedFeeds)
             {
-                _feedRetries.Clear();
+                _failedFeeds.Clear();
             }
 
             _guildWarsNews.Clear();
@@ -1861,43 +1843,16 @@ namespace entrhopi.HomeTab
 
         protected override void Update(GameTime gameTime)
         {
+            if (_feedsDirty && _homeTabPanel != null)
+            {
+                _feedsDirty = false;
+                RebuildHomeTab();
+            }
+
             if (DateTime.Now >= _nextHourlyFeedRefresh)
             {
                 _nextHourlyFeedRefresh = GetNextHourlyFeedRefreshTime(DateTime.Now);
                 _ = RefreshFeedsHourlyAsync();
-            }
-
-            List<FeedRetryInfo> retriesDue = null;
-
-            lock (_feedRetries)
-            {
-                foreach (var retry in _feedRetries.Values)
-                {
-                    if (retry.Loading || DateTime.UtcNow < retry.NextAttempt) continue;
-                    if (retry.BlockIds != null
-                     && retry.BlockIds.Length > 0
-                     && !retry.BlockIds.Any(IsBlockAssigned))
-                    {
-                        continue;
-                    }
-
-                    retry.Loading = true;
-
-                    if (retriesDue == null)
-                    {
-                        retriesDue = new List<FeedRetryInfo>();
-                    }
-
-                    retriesDue.Add(retry);
-                }
-            }
-
-            if (retriesDue != null)
-            {
-                foreach (var retry in retriesDue)
-                {
-                    _ = RetryFeedAsync(retry);
-                }
             }
 
             if (_dailiesNeedsRetry
