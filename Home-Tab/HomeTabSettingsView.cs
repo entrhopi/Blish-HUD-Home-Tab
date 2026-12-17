@@ -77,6 +77,16 @@ namespace entrhopi.HomeTab
             AddRow(root, HomeTabQuadrant.BottomLeft, HomeTabStrings.BottomLeft, 86 + RowHeight * 2);
             AddRow(root, HomeTabQuadrant.BottomRight, HomeTabStrings.BottomRight, 86 + RowHeight * 3);
 
+            var resetButton = new StandardButton()
+            {
+                Parent   = root,
+                Location = new Point(10, 86 + RowHeight * 4 + 8),
+                Width    = 220,
+                Text     = HomeTabStrings.ResetConfig
+            };
+
+            resetButton.Click += (sender, args) => _module.ResetAssignments();
+
             RefreshDropdowns();
         }
 

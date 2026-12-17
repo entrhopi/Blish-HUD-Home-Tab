@@ -440,6 +440,26 @@ namespace entrhopi.HomeTab
             setting.Value = blockId ?? NoneBlockId;
         }
 
+        internal void ResetAssignments()
+        {
+            _normalizingAssignments = true;
+
+            try
+            {
+                _topLeftBlock.Value = LatestNewsBlockId;
+                _topRightBlock.Value = DailiesBlockId;
+                _bottomLeftBlock.Value = Gw2NewsBlockId;
+                _bottomRightBlock.Value = ModuleUpdatesBlockId;
+            }
+            finally
+            {
+                _normalizingAssignments = false;
+            }
+
+            AssignmentsChanged?.Invoke(this, EventArgs.Empty);
+            _ = RefreshAssignmentsAsync();
+        }
+
         private SettingEntry<string> GetAssignmentSetting(HomeTabQuadrant quadrant)
         {
             switch (quadrant)
