@@ -1,8 +1,10 @@
 ﻿using Blish_HUD;
 using Blish_HUD.Common.UI.Views;
+using Blish_HUD.Content;
 using Blish_HUD.Controls;
 using Blish_HUD.Graphics.UI;
 using Blish_HUD.Gw2WebApi;
+using Blish_HUD.Input;
 using Blish_HUD.Modules;
 using Blish_HUD.Modules.Managers;
 using Blish_HUD.Settings;
@@ -63,8 +65,11 @@ namespace entrhopi.HomeTab
         private const int HeadingHeight = 36;
         private const int QuadrantGap = 8;
         private const int MaxMenuEntries = 5;
+        private const int FeedItemHeight = 60;
+        private const int FeedDateWidth = 52;
 
         private static readonly Color ActiveTabColor = Color.FromNonPremultiplied(55, 55, 55, 255);
+        private static readonly AsyncTexture2D FeedItemFadeTexture = AsyncTexture2D.FromAssetId(156044);
 
         private static readonly XNamespace DcNamespace = "http://purl.org/dc/elements/1.1/";
         private static readonly Regex BotCheckRegex = new Regex(@"__cf_chl|cf_chl_opt|challenge-platform|Just a moment", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -1345,9 +1350,13 @@ namespace entrhopi.HomeTab
 
         private static string WrapTextForWidth(Label label, string text, int maxWidth)
         {
+            return WrapTextForWidth(label.Font, text, maxWidth);
+        }
+
+        private static string WrapTextForWidth(BitmapFont font, string text, int maxWidth)
+        {
             if (string.IsNullOrWhiteSpace(text) || maxWidth <= 0) return text;
 
-            var font = label.Font;
             var result = new StringBuilder();
 
             foreach (var paragraph in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
@@ -1618,37 +1627,164 @@ namespace entrhopi.HomeTab
                 HeightSizingMode = SizingMode.Fill
             };
 
-            // Panel.CanScroll must be set after the panel has its size/parent set.
-            scrollPanel.CanScroll = true;
-
-            var menu = new Menu()
-            {
-                Parent          = scrollPanel,
-                Location        = Point.Zero,
-                WidthSizingMode = SizingMode.Fill,
-                MenuItemHeight  = 36
-            };
-
-            var menuItems = new List<KeyValuePair<MenuItem, string>>();
-
-            foreach (var item in items
+            var rows = new List<FeedItemRow>();
+            var feedItems = items
                 .OrderByDescending(entry => entry.PublishedAt)
                 .Skip(skip)
-                .Take(MaxMenuEntries))
-            {
-                var menuItem = menu.AddMenuItem(item.Title);
-                menuItem.BasicTooltipText = BuildTooltip(item);
-                menuItems.Add(new KeyValuePair<MenuItem, string>(menuItem, item.Title));
+                .Take(MaxMenuEntries)
+                .ToList();
 
-                if (!string.IsNullOrWhiteSpace(item.Link))
+            for (int i = 0; i < feedItems.Count; i++)
+            {
+                rows.Add(new FeedItemRow(feedItems[i], i % 2 == 0) { Parent = scrollPanel });
+            }
+
+            void LayoutRows()
+            {
+                int width = Math.Max(0, scrollPanel.Width);
+                int y = 0;
+
+                foreach (var row in rows)
                 {
-                    var link = item.Link;
-                    menuItem.Click += (sender, args) => OpenLink(link);
+                    row.Width = width;
+                    row.Location = new Point(0, y);
+                    row.RecalculateLayout();
+                    y += row.Height;
                 }
             }
 
-            menu.Resized += (sender, args) => ApplyMenuTextTrimming(menu, menuItems);
-            ApplyMenuTextTrimming(menu, menuItems);
+            scrollPanel.Resized += (sender, args) => LayoutRows();
+            parent.Resized += (sender, args) => LayoutRows();
+            scrollPanel.ContentResized += (sender, args) => LayoutRows();
+            LayoutRows();
+        }
+
+        private sealed class FeedItemRow : Control
+        {
+            private readonly RssItem _item;
+            private readonly bool _tinted;
+            private readonly string _dayText;
+            private readonly string _monthText;
+            private int _laidOutWidth = -1;
+            private int _dateWidth;
+            private List<string> _titleLines = new List<string>();
+
+            public FeedItemRow(RssItem item, bool tinted)
+            {
+                _item = item;
+                _tinted = tinted;
+
+                if (item.PublishedAt != default(DateTimeOffset))
+                {
+                    var localDate = item.PublishedAt.ToLocalTime();
+                    _dayText = localDate.Day.ToString(CultureInfo.CurrentUICulture);
+                    _monthText = localDate.ToString("MMM", CultureInfo.CurrentUICulture);
+                }
+                else
+                {
+                    _dayText = string.Empty;
+                    _monthText = string.Empty;
+                }
+
+                Height = FeedItemHeight;
+                BasicTooltipText = BuildTooltip(item);
+            }
+
+            public override void RecalculateLayout()
+            {
+                if (Width <= 0 || Width == _laidOutWidth) return;
+                _laidOutWidth = Width;
+
+                var titleFont = Content.DefaultFont16;
+                int dateWidth = string.IsNullOrWhiteSpace(_dayText) && string.IsNullOrWhiteSpace(_monthText)
+                    ? 0
+                    : FeedDateWidth;
+                int gap = dateWidth > 0 ? 10 : 0;
+                int titleWidth = Math.Max(0, Width - 20 - dateWidth - gap);
+
+                _dateWidth = dateWidth;
+
+                var wrapped = WrapTextForWidth(titleFont, _item.Title, titleWidth);
+                wrapped = CropToLines(wrapped, 2, titleWidth, titleFont);
+                _titleLines = wrapped.Split(new[] { '\n' }, StringSplitOptions.None).ToList();
+            }
+
+            protected override void OnClick(MouseEventArgs e)
+            {
+                base.OnClick(e);
+
+                if (!string.IsNullOrWhiteSpace(_item.Link))
+                {
+                    OpenLink(_item.Link);
+                }
+            }
+
+            protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+            {
+                if (_tinted)
+                {
+                    spriteBatch.DrawOnCtrl(this, FeedItemFadeTexture.Texture, bounds, Color.Black * 0.7f);
+                }
+
+                if (MouseOver)
+                {
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, bounds, new Color(255, 255, 255) * 0.06f);
+                }
+
+                var titleFont = Content.DefaultFont16;
+                var dayFont = Content.DefaultFont32;
+                var monthFont = Content.DefaultFont12;
+                int titleWidth = Math.Max(0, bounds.Width - 20 - _dateWidth - (_dateWidth > 0 ? 10 : 0));
+                int totalTitleHeight = _titleLines.Count * titleFont.LineHeight;
+                int titleY = Math.Max(0, (bounds.Height - totalTitleHeight) / 2);
+
+                for (int i = 0; i < _titleLines.Count; i++)
+                {
+                    spriteBatch.DrawStringOnCtrl(
+                        this,
+                        _titleLines[i],
+                        titleFont,
+                        new Rectangle(10, titleY + i * titleFont.LineHeight, titleWidth, titleFont.LineHeight),
+                        Color.White,
+                        false,
+                        HorizontalAlignment.Left,
+                        VerticalAlignment.Top);
+                }
+
+                if (_dateWidth > 0)
+                {
+                    int dayHeight = dayFont.LineHeight;
+                    int monthHeight = monthFont.LineHeight;
+                    int dateX = bounds.Width - 10 - _dateWidth;
+                    int dateY = Math.Max(0, (bounds.Height - dayHeight - monthHeight) / 2);
+
+                    spriteBatch.DrawStringOnCtrl(
+                        this,
+                        _dayText,
+                        dayFont,
+                        new Rectangle(dateX, dateY, _dateWidth, dayHeight),
+                        Color.White,
+                        false,
+                        HorizontalAlignment.Center,
+                        VerticalAlignment.Top);
+
+                    spriteBatch.DrawStringOnCtrl(
+                        this,
+                        _monthText,
+                        monthFont,
+                        new Rectangle(dateX, dateY + dayHeight, _dateWidth, monthHeight),
+                        Color.LightGray,
+                        false,
+                        HorizontalAlignment.Center,
+                        VerticalAlignment.Top);
+                }
+
+                spriteBatch.DrawOnCtrl(
+                    this,
+                    ContentService.Textures.Pixel,
+                    new Rectangle(0, bounds.Height - 1, bounds.Width, 1),
+                    new Color(255, 255, 255) * 0.08f);
+            }
         }
 
         private static void ApplyMenuTextTrimming(Menu menu, IList<KeyValuePair<MenuItem, string>> items)
