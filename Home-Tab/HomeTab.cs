@@ -67,6 +67,7 @@ namespace entrhopi.HomeTab
         private const int MaxMenuEntries = 5;
         private const int FeedItemHeight = 60;
         private const int FeedDateWidth = 52;
+        private const int HourlyRefreshMaxOffsetSeconds = 10 * 60;
 
         private static readonly Color ActiveTabColor = Color.FromNonPremultiplied(55, 55, 55, 255);
         private static readonly AsyncTexture2D FeedItemFadeTexture = AsyncTexture2D.FromAssetId(156044);
@@ -118,6 +119,8 @@ namespace entrhopi.HomeTab
         private SettingEntry<string> _bottomRightBlock;
         private bool _normalizingAssignments;
         private int _refreshVersion;
+        private DateTime _nextHourlyFeedRefresh;
+        private readonly Random _refreshRandom = new Random();
 
         internal event EventHandler AssignmentsChanged;
         internal event EventHandler BlocksChanged;
@@ -437,6 +440,31 @@ namespace entrhopi.HomeTab
             });
         }
 
+        private static DateTime GetNextFullHour(DateTime now)
+        {
+            return new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, now.Kind).AddHours(1);
+        }
+
+        private DateTime GetNextHourlyFeedRefreshTime(DateTime now)
+        {
+            return GetNextFullHour(now).AddSeconds(_refreshRandom.Next(0, HourlyRefreshMaxOffsetSeconds + 1));
+        }
+
+        private async Task RefreshFeedsHourlyAsync()
+        {
+            lock (_feedLoads)
+            {
+                _feedLoads.Clear();
+            }
+
+            lock (_feedRetries)
+            {
+                _feedRetries.Clear();
+            }
+
+            await RefreshAssignmentsAsync().ConfigureAwait(false);
+        }
+
         private async Task EnsureAssignedBlockDataAsync()
         {
             var assigned = new HashSet<string>(
@@ -566,15 +594,14 @@ namespace entrhopi.HomeTab
 
         private static void ScheduleFeedRetry(FeedRetryInfo retry)
         {
-            retry.RetryCount = Math.Min(retry.RetryCount + 1, 4);
+            retry.RetryCount = Math.Min(retry.RetryCount + 1, 3);
 
             int delaySeconds;
             switch (retry.RetryCount)
             {
-                case 1: delaySeconds = 10; break;
-                case 2: delaySeconds = 20; break;
-                case 3: delaySeconds = 40; break;
-                default: delaySeconds = 60; break;
+                case 1: delaySeconds = 60; break;
+                case 2: delaySeconds = 300; break;
+                default: delaySeconds = 900; break;
             }
 
             retry.NextAttempt = DateTime.UtcNow.AddSeconds(delaySeconds);
@@ -907,6 +934,8 @@ namespace entrhopi.HomeTab
 
             SelectModuleTab();
             ClearSettingsMenuSelection();
+
+            _nextHourlyFeedRefresh = GetNextHourlyFeedRefreshTime(DateTime.Now);
 
             Gw2ApiManager.SubtokenUpdated += OnSubtokenUpdated;
             HomeTabBlockRegistry.BlocksChanged += OnRegistryBlocksChanged;
@@ -1832,6 +1861,12 @@ namespace entrhopi.HomeTab
 
         protected override void Update(GameTime gameTime)
         {
+            if (DateTime.Now >= _nextHourlyFeedRefresh)
+            {
+                _nextHourlyFeedRefresh = GetNextHourlyFeedRefreshTime(DateTime.Now);
+                _ = RefreshFeedsHourlyAsync();
+            }
+
             List<FeedRetryInfo> retriesDue = null;
 
             lock (_feedRetries)
