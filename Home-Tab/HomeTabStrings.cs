@@ -76,6 +76,7 @@ namespace entrhopi.HomeTab
         public static string DailiesNoToken => Get(nameof(DailiesNoToken));
         public static string DailiesPermissionsMissing => Get(nameof(DailiesPermissionsMissing));
         public static string DailiesLoadFailed => Get(nameof(DailiesLoadFailed));
+        public static string DailiesInvalidToken => Get(nameof(DailiesInvalidToken));
 
         public static string DailyMeta => Get(nameof(DailyMeta));
         public static string ClaimedSuffix => Get(nameof(ClaimedSuffix));

@@ -11,6 +11,7 @@ using Blish_HUD.Settings;
 using entrhopi.HomeTab.Contracts;
 using Gw2Sharp;
 using Gw2Sharp.WebApi;
+using Gw2Sharp.WebApi.Exceptions;
 using Gw2Sharp.WebApi.Http;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -409,6 +410,12 @@ namespace entrhopi.HomeTab
                     _dailiesMessage = string.Empty;
                     _dailiesNeedsRetry = false;
                     _dailiesLoaded = true;
+                }
+                catch (InvalidAccessTokenException)
+                {
+                    Logger.Warn("Wizard's Vault dailies request was rejected because Blish HUD's API token is invalid.");
+                    _dailiesMessage = HomeTabStrings.DailiesInvalidToken;
+                    _dailiesNeedsRetry = false;
                 }
                 catch (Exception ex)
                 {

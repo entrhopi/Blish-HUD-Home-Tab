@@ -125,6 +125,9 @@
   <data name="DailiesLoadFailed" xml:space="preserve">
     <value>Could not load dailies. Make sure your API key has the account and progression permissions.</value>
   </data>
+  <data name="DailiesInvalidToken" xml:space="preserve">
+    <value>Blish HUD's API token was rejected. Check that your API key is valid and has the account and progression permissions.</value>
+  </data>
   <data name="DailyMeta" xml:space="preserve">
     <value>Daily meta</value>
   </data>
