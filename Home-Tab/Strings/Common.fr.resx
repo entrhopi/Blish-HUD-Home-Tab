@@ -125,6 +125,9 @@
   <data name="DailiesLoadFailed" xml:space="preserve">
     <value>Impossible de charger les objectifs quotidiens. Vérifiez que votre clé d&apos;API dispose des autorisations « compte » et « progression ».</value>
   </data>
+  <data name="DailiesInvalidToken" xml:space="preserve">
+    <value>Le jeton API de Blish HUD a été rejeté. Vérifiez que votre clé API est valide et dispose des autorisations Compte et Progression.</value>
+  </data>
   <data name="DailyMeta" xml:space="preserve">
     <value>Méta quotidienne</value>
   </data>
