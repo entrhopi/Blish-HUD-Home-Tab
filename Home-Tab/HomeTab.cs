@@ -74,6 +74,8 @@ namespace entrhopi.HomeTab
 
         private static readonly Color ActiveTabColor = Color.FromNonPremultiplied(55, 55, 55, 255);
         private static readonly AsyncTexture2D FeedItemFadeTexture = AsyncTexture2D.FromAssetId(156044);
+        private static readonly AsyncTexture2D RefreshIconTexture = AsyncTexture2D.FromAssetId(156749);
+        private static readonly AsyncTexture2D RefreshIconHoverTexture = AsyncTexture2D.FromAssetId(156750);
 
         private static readonly XNamespace DcNamespace = "http://purl.org/dc/elements/1.1/";
         private static readonly Regex HtmlTagRegex = new Regex(@"<[^>]+>", RegexOptions.Compiled);
@@ -1407,7 +1409,7 @@ namespace entrhopi.HomeTab
             blocks.TryGetValue(blockId, out block);
 
             string headerText = block?.DisplayName ?? HomeTabStrings.UnavailableBlock;
-            var header = CreateBlockHeader(quadrant, headerText);
+            var header = CreateBlockHeader(quadrant, headerText, blockId);
 
             var contentPanel = new Panel()
             {
@@ -1460,7 +1462,7 @@ namespace entrhopi.HomeTab
             };
         }
 
-        private static Panel CreateBlockHeader(Panel quadrant, string title)
+        private Panel CreateBlockHeader(Panel quadrant, string title, string blockId)
         {
             var header = new Panel()
             {
@@ -1482,7 +1484,114 @@ namespace entrhopi.HomeTab
                 AutoSizeHeight = true
             };
 
+            var refreshButton = new RefreshIconButton(() => _ = RefreshBlockAsync(blockId))
+            {
+                Parent           = header,
+                Width            = 28,
+                Height           = 28,
+                BasicTooltipText = HomeTabStrings.Refresh
+            };
+
+            Action layoutRefreshButton = () =>
+            {
+                refreshButton.Location = new Point(
+                    Math.Max(0, header.Width - refreshButton.Width - 8),
+                    (HeadingHeight - refreshButton.Height) / 2);
+            };
+
+            header.Resized += (sender, args) => layoutRefreshButton();
+            layoutRefreshButton();
+
             return header;
+        }
+
+        private sealed class RefreshIconButton : Control
+        {
+            private const int IconSize = 22;
+
+            private readonly Action _onClick;
+
+            public RefreshIconButton(Action onClick)
+            {
+                _onClick = onClick;
+            }
+
+            protected override void OnClick(MouseEventArgs e)
+            {
+                base.OnClick(e);
+                _onClick?.Invoke();
+            }
+
+            protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+            {
+                if (MouseOver)
+                {
+                    spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, bounds, new Color(255, 255, 255) * 0.12f);
+                }
+
+                var texture = (MouseOver ? RefreshIconHoverTexture : RefreshIconTexture).Texture;
+                if (texture == null) return;
+
+                int size = Math.Min(IconSize, Math.Min(bounds.Width, bounds.Height));
+                var iconBounds = new Rectangle(
+                    bounds.X + (bounds.Width - size) / 2,
+                    bounds.Y + (bounds.Height - size) / 2,
+                    size,
+                    size);
+                spriteBatch.DrawOnCtrl(this, texture, iconBounds);
+            }
+        }
+
+        private async Task RefreshFeedAsync(string url, List<RssItem> target, bool preserveHtmlLines = false)
+        {
+            lock (_feedLoads)
+            {
+                _feedLoads.Remove(url);
+            }
+
+            lock (_failedFeeds)
+            {
+                _failedFeeds.Remove(url);
+            }
+
+            await EnsureFeedLoadedAsync(url, target, preserveHtmlLines).ConfigureAwait(false);
+        }
+
+        private async Task RefreshBlockAsync(string blockId)
+        {
+            switch (blockId)
+            {
+                case LatestNewsBlockId:
+                case Gw2NewsBlockId:
+                    await RefreshFeedAsync(GetGuildWarsFeedUrl(), _guildWarsNews).ConfigureAwait(false);
+                    break;
+                case LatestGameUpdateBlockId:
+                    await RefreshFeedAsync(GetGameUpdatesFeedUrl(), _gameUpdates, preserveHtmlLines: true).ConfigureAwait(false);
+                    break;
+                case ModuleUpdatesBlockId:
+                    await RefreshFeedAsync(ModuleUpdatesFeedUrl, _moduleUpdates).ConfigureAwait(false);
+                    break;
+                case NewModulesBlockId:
+                    await RefreshFeedAsync(NewModulesFeedUrl, _newModules).ConfigureAwait(false);
+                    break;
+                case BlishModulesBlockId:
+                    await Task.WhenAll(
+                        RefreshFeedAsync(ModuleUpdatesFeedUrl, _moduleUpdates),
+                        RefreshFeedAsync(NewModulesFeedUrl, _newModules)).ConfigureAwait(false);
+                    break;
+                case UpcomingEventsBlockId:
+                    await RefreshFeedAsync(GetUpcomingEventsFeedUrl(), _upcomingEvents).ConfigureAwait(false);
+                    break;
+                case DailiesBlockId:
+                    _dailiesLoaded = false;
+                    _dailiesNeedsRetry = false;
+                    _dailiesMessage = string.Empty;
+                    await LoadDailies().ConfigureAwait(false);
+                    break;
+                default:
+                    Overlay.QueueMainThreadUpdate(_ => RebuildHomeTab());
+                    break;
+            }
         }
 
         private void UpdateQuadrants(Panel parent, Panel topLeft, Panel topRight, Panel bottomLeft, Panel bottomRight)
@@ -1536,7 +1645,7 @@ namespace entrhopi.HomeTab
 
             void Add(Control control)
             {
-                control.Width = GetDailiesChildWidth(list);
+                control.Width = Math.Max(80, GetDailiesAvailableWidth(list));
                 control.RecalculateLayout();
                 control.Parent = list;
                 children.Add(control);
@@ -1575,10 +1684,8 @@ namespace entrhopi.HomeTab
                 }
             }
 
-            void UpdateWidths()
+            void ApplyWidth(int width)
             {
-                int width = GetDailiesChildWidth(list);
-
                 foreach (var child in children)
                 {
                     if (child.Width != width)
@@ -1590,14 +1697,49 @@ namespace entrhopi.HomeTab
                 }
             }
 
+            void UpdateWidths()
+            {
+                int availableWidth = GetDailiesAvailableWidth(list);
+                bool needsScroll = GetDailiesTotalHeight(children) > list.Height;
+                int width = Math.Max(80, availableWidth - (needsScroll ? 20 : 0));
+
+                ApplyWidth(width);
+
+                bool needsScrollAfter = GetDailiesTotalHeight(children) > list.Height;
+                if (needsScrollAfter != needsScroll)
+                {
+                    int correctedWidth = Math.Max(80, availableWidth - (needsScrollAfter ? 20 : 0));
+                    if (correctedWidth != width)
+                    {
+                        ApplyWidth(correctedWidth);
+                    }
+                }
+            }
+
             list.ContentResized += (sender, args) => UpdateWidths();
             UpdateWidths();
         }
 
-        private static int GetDailiesChildWidth(FlowPanel list)
+        private static int GetDailiesAvailableWidth(FlowPanel list)
         {
-            int width = list.ContentRegion.Width > 0 ? list.ContentRegion.Width : list.Width;
-            return Math.Max(80, width - 20);
+            return list.ContentRegion.Width > 0 ? list.ContentRegion.Width : list.Width;
+        }
+
+        private static int GetDailiesTotalHeight(List<Control> children)
+        {
+            int total = 0;
+
+            for (int i = 0; i < children.Count; i++)
+            {
+                if (i > 0)
+                {
+                    total += 4;
+                }
+
+                total += children[i].Height;
+            }
+
+            return total;
         }
 
         private sealed class DailyMessageControl : Control

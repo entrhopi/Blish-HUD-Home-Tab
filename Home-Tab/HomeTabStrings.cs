@@ -53,6 +53,7 @@ namespace entrhopi.HomeTab
         public static string LayoutTitle => Get(nameof(LayoutTitle));
         public static string LayoutDescription => Get(nameof(LayoutDescription));
         public static string ResetConfig => Get(nameof(ResetConfig));
+        public static string Refresh => Get(nameof(Refresh));
         public static string LeftColumnSplit => Get(nameof(LeftColumnSplit));
         public static string LeftColumnSplitDescription => Get(nameof(LeftColumnSplitDescription));
         public static string RightColumnSplit => Get(nameof(RightColumnSplit));
