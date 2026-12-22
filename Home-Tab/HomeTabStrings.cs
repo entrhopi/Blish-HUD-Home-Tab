@@ -81,5 +81,11 @@ namespace entrhopi.HomeTab
         public static string DailyMeta => Get(nameof(DailyMeta));
         public static string ClaimedSuffix => Get(nameof(ClaimedSuffix));
         public static string ObjectiveFallback => Get(nameof(ObjectiveFallback));
+        public static string DailiesNoObjectives => Get(nameof(DailiesNoObjectives));
+        public static string Claimed => Get(nameof(Claimed));
+        public static string ReadyToClaim => Get(nameof(ReadyToClaim));
+        public static string ToClaimFormat => Get(nameof(ToClaimFormat));
+        public static string InProgress => Get(nameof(InProgress));
+        public static string AstralAcclaim => Get(nameof(AstralAcclaim));
     }
 }
