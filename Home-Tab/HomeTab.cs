@@ -7,6 +7,8 @@ using Blish_HUD.Gw2WebApi;
 using Blish_HUD.Input;
 using Blish_HUD.Modules;
 using Blish_HUD.Modules.Managers;
+using Blish_HUD.Modules.UI.Views;
+using Blish_HUD.Settings.UI.Views;
 using Blish_HUD.Settings;
 using entrhopi.HomeTab.Contracts;
 using Gw2Sharp;
@@ -67,6 +69,8 @@ namespace entrhopi.HomeTab
         private const string UpcomingEventsBlockId = "entrhopi.home.upcoming-events";
         private const int HeadingHeight = 36;
         private const int QuadrantGap = 8;
+        private const int SidebarWidth = 30;
+        private const int SidebarGap = 6;
         private const int FeedItemHeight = 60;
         private const int FeedDateWidth = 52;
         private const int ModuleTabStripHeight = 36;
@@ -76,6 +80,8 @@ namespace entrhopi.HomeTab
         private static readonly AsyncTexture2D FeedItemFadeTexture = AsyncTexture2D.FromAssetId(156044);
         private static readonly AsyncTexture2D RefreshIconTexture = AsyncTexture2D.FromAssetId(156749);
         private static readonly AsyncTexture2D RefreshIconHoverTexture = AsyncTexture2D.FromAssetId(156750);
+        private static readonly AsyncTexture2D SettingsIconTexture = AsyncTexture2D.FromAssetId(157109);
+        private static readonly AsyncTexture2D SettingsIconHoverTexture = AsyncTexture2D.FromAssetId(157110);
 
         private static readonly XNamespace DcNamespace = "http://purl.org/dc/elements/1.1/";
         private static readonly Regex HtmlTagRegex = new Regex(@"<[^>]+>", RegexOptions.Compiled);
@@ -113,6 +119,7 @@ namespace entrhopi.HomeTab
         private Panel _topRightPanel;
         private Panel _bottomLeftPanel;
         private Panel _bottomRightPanel;
+        private Panel _sidebarPanel;
         private Gw2Client _rawApiClient;
         private bool _dailiesDirty;
         private bool _dailiesNeedsRetry;
@@ -1388,8 +1395,31 @@ namespace entrhopi.HomeTab
             _topRightPanel = new Panel() { Parent = parent };
             _bottomLeftPanel = new Panel() { Parent = parent };
             _bottomRightPanel = new Panel() { Parent = parent };
+            _sidebarPanel = new Panel()
+            {
+                Parent          = parent,
+                BackgroundColor = ActiveTabColor
+            };
+
+            var settingsButton = new IconButton(SettingsIconTexture, SettingsIconHoverTexture, OpenModuleSettings)
+            {
+                Parent           = _sidebarPanel,
+                Width            = 28,
+                Height           = 28,
+                BasicTooltipText = HomeTabStrings.ModuleSettings
+            };
+
+            Action layoutSettingsButton = () =>
+            {
+                settingsButton.Location = new Point(
+                    Math.Max(0, (_sidebarPanel.Width - settingsButton.Width) / 2),
+                    Math.Max(0, _sidebarPanel.Height - settingsButton.Height - 4));
+            };
+
+            _sidebarPanel.Resized += (sender, args) => layoutSettingsButton();
 
             UpdateQuadrants(parent, _topLeftPanel, _topRightPanel, _bottomLeftPanel, _bottomRightPanel);
+            layoutSettingsButton();
 
             var blocks = GetAvailableBlocks()
                          .GroupBy(block => block.Id, StringComparer.OrdinalIgnoreCase)
@@ -1484,7 +1514,7 @@ namespace entrhopi.HomeTab
                 AutoSizeHeight = true
             };
 
-            var refreshButton = new RefreshIconButton(() => _ = RefreshBlockAsync(blockId))
+            var refreshButton = new IconButton(RefreshIconTexture, RefreshIconHoverTexture, () => _ = RefreshBlockAsync(blockId))
             {
                 Parent           = header,
                 Width            = 28,
@@ -1505,14 +1535,18 @@ namespace entrhopi.HomeTab
             return header;
         }
 
-        private sealed class RefreshIconButton : Control
+        private sealed class IconButton : Control
         {
             private const int IconSize = 22;
 
             private readonly Action _onClick;
+            private readonly AsyncTexture2D _texture;
+            private readonly AsyncTexture2D _hoverTexture;
 
-            public RefreshIconButton(Action onClick)
+            public IconButton(AsyncTexture2D texture, AsyncTexture2D hoverTexture, Action onClick)
             {
+                _texture = texture;
+                _hoverTexture = hoverTexture;
                 _onClick = onClick;
             }
 
@@ -1529,7 +1563,7 @@ namespace entrhopi.HomeTab
                     spriteBatch.DrawOnCtrl(this, ContentService.Textures.Pixel, bounds, new Color(255, 255, 255) * 0.12f);
                 }
 
-                var texture = (MouseOver ? RefreshIconHoverTexture : RefreshIconTexture).Texture;
+                var texture = (MouseOver ? _hoverTexture : _texture)?.Texture;
                 if (texture == null) return;
 
                 int size = Math.Min(IconSize, Math.Min(bounds.Width, bounds.Height));
@@ -1540,6 +1574,88 @@ namespace entrhopi.HomeTab
                     size);
                 spriteBatch.DrawOnCtrl(this, texture, iconBounds);
             }
+        }
+
+        private void OpenModuleSettings()
+        {
+            try
+            {
+                var window = Overlay?.BlishHudWindow;
+                if (window == null) return;
+
+                if (GetNonPublicMemberValue(window, "_tabs") is IList tabs)
+                {
+                    WindowTab settingsTab = tabs.OfType<WindowTab>()
+                                                .FirstOrDefault(tab => tab.Priority == int.MaxValue - 10)
+                                            ?? tabs.OfType<WindowTab>().LastOrDefault();
+
+                    if (settingsTab != null)
+                    {
+                        window.SelectedTabIndex = tabs.IndexOf(settingsTab);
+                    }
+                }
+
+                int attempts = 0;
+
+                void TrySelectModuleSettings()
+                {
+                    if (SelectModuleSettingsMenuItem() || ++attempts >= 20) return;
+
+                    Overlay.QueueMainThreadUpdate(_ => TrySelectModuleSettings());
+                }
+
+                Overlay.QueueMainThreadUpdate(_ => TrySelectModuleSettings());
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug(ex, "Failed to open the Home Tab module settings.");
+            }
+        }
+
+        private bool SelectModuleSettingsMenuItem()
+        {
+            try
+            {
+                var window = Overlay?.BlishHudWindow;
+                var activeViewContainer = GetNonPublicMemberValue(window, "_activeViewContainer") as ViewContainer;
+
+                if (!(activeViewContainer?.CurrentView is SettingsMenuView settingsMenuView))
+                {
+                    return false;
+                }
+
+                var settingViewContainer = GetNonPublicMemberValue(settingsMenuView, "_settingViewContainer") as ViewContainer;
+                if (settingViewContainer?.CurrentView is ManageModuleView)
+                {
+                    return true;
+                }
+
+                var moduleName = ModuleParameters?.Manifest?.Name;
+                if (string.IsNullOrWhiteSpace(moduleName)) return false;
+
+                foreach (var menuItem in Overlay.SettingsTab.GetSettingMenus())
+                {
+                    if (menuItem == null) continue;
+
+                    var match = new[] { menuItem }
+                        .Concat(menuItem.GetDescendants().OfType<MenuItem>())
+                        .FirstOrDefault(item => string.Equals(item.Text, moduleName, StringComparison.OrdinalIgnoreCase));
+
+                    if (match == null) continue;
+
+                    match.Deselect();
+                    match.Select();
+
+                    settingViewContainer = GetNonPublicMemberValue(settingsMenuView, "_settingViewContainer") as ViewContainer;
+                    return settingViewContainer?.CurrentView is ManageModuleView;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug(ex, "Failed to select the Home Tab module settings menu item.");
+            }
+
+            return false;
         }
 
         private async Task RefreshFeedAsync(string url, List<RssItem> target, bool preserveHtmlLines = false)
@@ -1598,9 +1714,12 @@ namespace entrhopi.HomeTab
         {
             var width  = parent.Width;
             var height = parent.Height;
-            var columnWidth = Math.Max(0, (width - QuadrantGap) / 2);
+            var sidebarWidth = Math.Min(SidebarWidth, Math.Max(0, width));
+            var sidebarX = Math.Max(0, width - sidebarWidth);
+            var quadrantsWidth = Math.Max(0, width - sidebarWidth - (width - sidebarWidth > SidebarGap ? SidebarGap : 0));
+            var columnWidth = Math.Max(0, (quadrantsWidth - QuadrantGap) / 2);
             var rightColumnX = columnWidth + QuadrantGap;
-            var rightColumnWidth = Math.Max(0, width - rightColumnX);
+            var rightColumnWidth = Math.Max(0, quadrantsWidth - rightColumnX);
 
             var leftTopPercent  = MathHelper.Clamp(LeftColumnSplitPercent, 10, 90) / 100f;
             var rightTopPercent = MathHelper.Clamp(RightColumnSplitPercent, 10, 90) / 100f;
@@ -1624,6 +1743,12 @@ namespace entrhopi.HomeTab
 
             bottomRight.Location = new Point(rightColumnX, rightBottomY);
             bottomRight.Size     = new Point(rightColumnWidth, rightBottomHeight);
+
+            if (_sidebarPanel != null)
+            {
+                _sidebarPanel.Location = new Point(sidebarX, 0);
+                _sidebarPanel.Size     = new Point(sidebarWidth, height);
+            }
         }
 
         private void BuildDailiesView(Panel parent)
