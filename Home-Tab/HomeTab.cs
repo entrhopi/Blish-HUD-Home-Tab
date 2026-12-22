@@ -56,7 +56,7 @@ namespace entrhopi.HomeTab
         private const string ModuleUpdatesFeedUrl = "https://pkgs.blishhud.com/module-updates.xml";
         private const string GuildWarsFeedUrl = "https://www.guildwars2.com/en/feed/";
         private const string GameUpdatesFeedUrl = "https://en-forum.guildwars2.com/forum/6-game-update-notes.xml/";
-        private const string UpcomingEventsFeedUrl = "https://en-forum.guildwars2.com/events/events.xml/";
+        private const string UpcomingEventsFeedUrl = "https://en-forum.guildwars2.com/events.xml/";
         private const string DailiesUrl = "https://api.guildwars2.com/v2/account/wizardsvault/daily";
         private const string NoneBlockId = "";
         private const string LatestNewsBlockId = "entrhopi.home.latest-news";
@@ -760,9 +760,9 @@ namespace entrhopi.HomeTab
         {
             switch (Overlay.UserLocale.Value)
             {
-                case Locale.German: return "https://de-forum.guildwars2.com/events/events.xml/";
-                case Locale.French: return "https://fr-forum.guildwars2.com/events/events.xml/";
-                case Locale.Spanish: return "https://es-forum.guildwars2.com/events/events.xml/";
+                case Locale.German: return "https://de-forum.guildwars2.com/events.xml/";
+                case Locale.French: return "https://fr-forum.guildwars2.com/events.xml/";
+                case Locale.Spanish: return "https://es-forum.guildwars2.com/events.xml/";
                 default: return UpcomingEventsFeedUrl;
             }
         }
