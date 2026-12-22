@@ -1,6 +1,6 @@
 {
   "name": "Home Tab",
-  "version": "1.4.2",
+  "version": "1.6.1",
   "namespace": "entrhopi.HomeTab",
   "package": "HomeTab.dll",
   "manifest_version": 1,
