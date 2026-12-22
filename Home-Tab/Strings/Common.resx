@@ -128,6 +128,24 @@
   <data name="DailiesInvalidToken" xml:space="preserve">
     <value>Blish HUD's API token was rejected. Check that your API key is valid and has the account and progression permissions.</value>
   </data>
+  <data name="DailiesNoObjectives" xml:space="preserve">
+    <value>No daily objectives available right now.</value>
+  </data>
+  <data name="Claimed" xml:space="preserve">
+    <value>Claimed</value>
+  </data>
+  <data name="ReadyToClaim" xml:space="preserve">
+    <value>Ready to claim</value>
+  </data>
+  <data name="ToClaimFormat" xml:space="preserve">
+    <value>{0} to claim</value>
+  </data>
+  <data name="InProgress" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="AstralAcclaim" xml:space="preserve">
+    <value>Astral Acclaim</value>
+  </data>
   <data name="DailyMeta" xml:space="preserve">
     <value>Daily meta</value>
   </data>

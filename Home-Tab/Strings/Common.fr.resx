@@ -128,6 +128,24 @@
   <data name="DailiesInvalidToken" xml:space="preserve">
     <value>Le jeton API de Blish HUD a été rejeté. Vérifiez que votre clé API est valide et dispose des autorisations Compte et Progression.</value>
   </data>
+  <data name="DailiesNoObjectives" xml:space="preserve">
+    <value>Aucun objectif quotidien disponible pour le moment.</value>
+  </data>
+  <data name="Claimed" xml:space="preserve">
+    <value>Réclamé</value>
+  </data>
+  <data name="ReadyToClaim" xml:space="preserve">
+    <value>Prêt à réclamer</value>
+  </data>
+  <data name="ToClaimFormat" xml:space="preserve">
+    <value>{0} à réclamer</value>
+  </data>
+  <data name="InProgress" xml:space="preserve">
+    <value>En cours</value>
+  </data>
+  <data name="AstralAcclaim" xml:space="preserve">
+    <value>Gloire astrale</value>
+  </data>
   <data name="DailyMeta" xml:space="preserve">
     <value>Méta quotidienne</value>
   </data>

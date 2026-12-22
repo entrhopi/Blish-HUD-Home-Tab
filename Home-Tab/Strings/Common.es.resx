@@ -128,6 +128,24 @@
   <data name="DailiesInvalidToken" xml:space="preserve">
     <value>El token de API de Blish HUD fue rechazado. Comprueba que tu clave API sea válida y tenga los permisos de Cuenta y Progreso.</value>
   </data>
+  <data name="DailiesNoObjectives" xml:space="preserve">
+    <value>No hay objetivos diarios disponibles en este momento.</value>
+  </data>
+  <data name="Claimed" xml:space="preserve">
+    <value>Reclamado</value>
+  </data>
+  <data name="ReadyToClaim" xml:space="preserve">
+    <value>Listo para reclamar</value>
+  </data>
+  <data name="ToClaimFormat" xml:space="preserve">
+    <value>{0} por reclamar</value>
+  </data>
+  <data name="InProgress" xml:space="preserve">
+    <value>En progreso</value>
+  </data>
+  <data name="AstralAcclaim" xml:space="preserve">
+    <value>Gloria astral</value>
+  </data>
   <data name="DailyMeta" xml:space="preserve">
     <value>Meta diaria</value>
   </data>

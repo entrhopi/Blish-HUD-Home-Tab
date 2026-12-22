@@ -98,7 +98,7 @@ namespace entrhopi.HomeTab
         private readonly List<RssItem> _guildWarsNews = new List<RssItem>();
         private readonly List<RssItem> _gameUpdates = new List<RssItem>();
         private readonly List<RssItem> _upcomingEvents = new List<RssItem>();
-        private readonly List<string> _dailies = new List<string>();
+        private VaultDailyData _dailiesData;
         private readonly Dictionary<string, Task<bool>> _feedLoads = new Dictionary<string, Task<bool>>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _failedFeeds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<RssItem>> _feedCache = new Dictionary<string, List<RssItem>>(StringComparer.OrdinalIgnoreCase);
@@ -383,7 +383,7 @@ namespace entrhopi.HomeTab
             if (_dailiesLoading) return;
 
             _dailiesLoading = true;
-            _dailies.Clear();
+            _dailiesData = null;
 
             try
             {
@@ -406,7 +406,7 @@ namespace entrhopi.HomeTab
                 try
                 {
                     var json = await GetWizardsVaultDailyJson().ConfigureAwait(false);
-                    ParseDailies(json);
+                    _dailiesData = ParseDailies(json);
                     _dailiesMessage = string.Empty;
                     _dailiesNeedsRetry = false;
                     _dailiesLoaded = true;
@@ -1118,28 +1118,35 @@ namespace entrhopi.HomeTab
             return response.Content.GetRawText();
         }
 
-        private void ParseDailies(string json)
+        private VaultDailyData ParseDailies(string json)
         {
             var root = JObject.Parse(json);
-
-            var metaCurrent = root.Value<int?>("meta_progress_current") ?? 0;
-            var metaComplete = root.Value<int?>("meta_progress_complete") ?? 0;
-            var metaClaimed = root.Value<bool?>("meta_reward_claimed") ?? false;
-            _dailies.Add($"{HomeTabStrings.DailyMeta}: {metaCurrent}/{metaComplete}{(metaClaimed ? HomeTabStrings.ClaimedSuffix : string.Empty)}");
-
-            if (!(root["objectives"] is JArray objectives)) return;
-
-            foreach (var objective in objectives)
+            var data = new VaultDailyData()
             {
-                var title = objective.Value<string>("title") ?? HomeTabStrings.ObjectiveFallback;
-                var current = objective.Value<int?>("progress_current") ?? 0;
-                var complete = objective.Value<int?>("progress_complete") ?? 0;
-                var claimed = objective.Value<bool?>("claimed") ?? false;
-                var track = objective.Value<string>("track");
-                var trackText = string.IsNullOrWhiteSpace(track) ? string.Empty : $" [{track}]";
+                MetaProgressCurrent  = root.Value<int?>("meta_progress_current") ?? 0,
+                MetaProgressComplete = root.Value<int?>("meta_progress_complete") ?? 0,
+                MetaRewardAstral     = root.Value<int?>("meta_reward_astral") ?? 0,
+                MetaRewardClaimed    = root.Value<bool?>("meta_reward_claimed") ?? false
+            };
 
-                _dailies.Add($"{title}{trackText}  ({current}/{complete}){(claimed ? " ✓" : string.Empty)}");
+            if (root["objectives"] is JArray objectives)
+            {
+                foreach (var objective in objectives)
+                {
+                    data.Objectives.Add(new VaultObjective()
+                    {
+                        Id               = objective.Value<int?>("id") ?? 0,
+                        Title            = objective.Value<string>("title") ?? HomeTabStrings.ObjectiveFallback,
+                        Track            = objective.Value<string>("track"),
+                        Acclaim          = objective.Value<int?>("acclaim") ?? 0,
+                        ProgressCurrent  = objective.Value<int?>("progress_current") ?? 0,
+                        ProgressComplete = objective.Value<int?>("progress_complete") ?? 0,
+                        Claimed          = objective.Value<bool?>("claimed") ?? false
+                    });
+                }
             }
+
+            return data;
         }
 
         protected override void OnModuleLoaded(EventArgs e)
@@ -1190,7 +1197,7 @@ namespace entrhopi.HomeTab
             _gameUpdates.Clear();
             _upcomingEvents.Clear();
 
-            _dailies.Clear();
+            _dailiesData = null;
             _dailiesLoaded = false;
             _dailiesNeedsRetry = IsBlockAssigned(DailiesBlockId);
             _dailiesMessage = string.Empty;
@@ -1512,56 +1519,306 @@ namespace entrhopi.HomeTab
 
         private void BuildDailiesView(Panel parent)
         {
-            var scrollPanel = new Panel()
+            var list = new FlowPanel()
             {
-                Parent           = parent,
-                Location         = Point.Zero,
-                WidthSizingMode  = SizingMode.Fill,
-                HeightSizingMode = SizingMode.Fill
+                Parent              = parent,
+                Location            = Point.Zero,
+                WidthSizingMode     = SizingMode.Fill,
+                HeightSizingMode    = SizingMode.Fill,
+                FlowDirection       = ControlFlowDirection.SingleTopToBottom,
+                ControlPadding      = new Vector2(0, 4),
+                OuterControlPadding = Vector2.Zero,
+                CanScroll           = true,
+                ShowBorder          = false
             };
 
-            // Panel.CanScroll must be set after the panel has its size/parent set.
-            scrollPanel.CanScroll = true;
+            var children = new List<Control>();
+
+            void Add(Control control)
+            {
+                control.Width = GetDailiesChildWidth(list);
+                control.RecalculateLayout();
+                control.Parent = list;
+                children.Add(control);
+            }
 
             if (!string.IsNullOrWhiteSpace(_dailiesMessage))
             {
-                var message = new Label()
+                Add(new DailyMessageControl(_dailiesMessage));
+            }
+            else if (_dailiesData != null)
+            {
+                var data = _dailiesData;
+
+                if (data.MetaProgressComplete > 0)
                 {
-                    Parent         = scrollPanel,
-                    Text           = _dailiesMessage,
-                    Font           = Content.DefaultFont16,
-                    TextColor      = Color.White,
-                    WrapText       = true,
-                    AutoSizeWidth  = false,
-                    AutoSizeHeight = true
-                };
+                    Add(new DailyMetaControl(data));
+                }
 
-                scrollPanel.Resized += (sender, args) => LayoutDailiesMessage(parent, message, _dailiesMessage);
-                parent.Resized += (sender, args) => LayoutDailiesMessage(parent, message, _dailiesMessage);
-                scrollPanel.ContentResized += (sender, args) => LayoutDailiesMessage(parent, message, _dailiesMessage);
-                LayoutDailiesMessage(parent, message, _dailiesMessage);
-                return;
+                var objectives = data.Objectives
+                    .Select((objective, index) => (objective, index))
+                    .OrderBy(t => t.objective.Claimed ? 2 : t.objective.IsComplete ? 0 : 1)
+                    .ThenBy(t => t.index)
+                    .Select(t => t.objective)
+                    .ToList();
+
+                if (objectives.Count == 0)
+                {
+                    Add(new DailyMessageControl(HomeTabStrings.DailiesNoObjectives));
+                }
+                else
+                {
+                    foreach (var objective in objectives)
+                    {
+                        Add(new DailyObjectiveControl(objective));
+                    }
+                }
             }
 
-            var menu = new Menu()
+            void UpdateWidths()
             {
-                Parent          = scrollPanel,
-                Location        = Point.Zero,
-                WidthSizingMode = SizingMode.Fill,
-                MenuItemHeight  = 36
-            };
+                int width = GetDailiesChildWidth(list);
 
-            var menuItems = new List<KeyValuePair<MenuItem, string>>();
+                foreach (var child in children)
+                {
+                    if (child.Width != width)
+                    {
+                        child.Width = width;
+                    }
 
-            foreach (var entry in _dailies)
-            {
-                var menuItem = menu.AddMenuItem(entry);
-                menuItem.BasicTooltipText = entry;
-                menuItems.Add(new KeyValuePair<MenuItem, string>(menuItem, entry));
+                    child.RecalculateLayout();
+                }
             }
 
-            menu.Resized += (sender, args) => ApplyMenuTextTrimming(menu, menuItems);
-            ApplyMenuTextTrimming(menu, menuItems);
+            list.ContentResized += (sender, args) => UpdateWidths();
+            UpdateWidths();
+        }
+
+        private static int GetDailiesChildWidth(FlowPanel list)
+        {
+            int width = list.ContentRegion.Width > 0 ? list.ContentRegion.Width : list.Width;
+            return Math.Max(80, width - 20);
+        }
+
+        private sealed class DailyMessageControl : Control
+        {
+            private readonly string _text;
+            private List<string> _lines = new List<string>();
+            private int _laidOutWidth = -1;
+
+            public DailyMessageControl(string text)
+            {
+                _text = text ?? string.Empty;
+                BasicTooltipText = _text;
+            }
+
+            public override void RecalculateLayout()
+            {
+                if (Width <= 0 || Width == _laidOutWidth) return;
+                _laidOutWidth = Width;
+
+                var font = DailiesTheme.Font14;
+                var wrapped = WrapTextForWidth(font, _text, Math.Max(0, Width - 16));
+                _lines = wrapped.Split(new[] { '\n' }, StringSplitOptions.None).ToList();
+                Height = 8 + Math.Max(1, _lines.Count) * (font.LineHeight + 2) + 8;
+            }
+
+            protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+            {
+                var font = DailiesTheme.Font14;
+                int y = 8;
+
+                foreach (var line in _lines)
+                {
+                    spriteBatch.DrawStringOnCtrl(
+                        this,
+                        line,
+                        font,
+                        new Rectangle(8, y, Math.Max(0, bounds.Width - 16), font.LineHeight),
+                        DailiesTheme.TextMuted,
+                        false,
+                        HorizontalAlignment.Left,
+                        VerticalAlignment.Top);
+                    y += font.LineHeight + 2;
+                }
+            }
+        }
+
+        private sealed class DailyMetaControl : Control
+        {
+            private const int Pad = 8;
+            private const int HeaderHeight = 44;
+            private const int BarHeight = 5;
+            private const int BarTop = 30;
+
+            private readonly VaultDailyData _data;
+
+            public DailyMetaControl(VaultDailyData data)
+            {
+                _data = data;
+                Height = HeaderHeight;
+
+                bool complete = data.MetaProgressCurrent >= data.MetaProgressComplete;
+                bool claimed = data.MetaRewardClaimed;
+                BasicTooltipText = $"{HomeTabStrings.DailyMeta}: {data.MetaProgressCurrent} / {data.MetaProgressComplete}"
+                                 + (claimed ? "\n" + HomeTabStrings.Claimed : complete ? "\n" + HomeTabStrings.ReadyToClaim : string.Empty);
+            }
+
+            protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+            {
+                bool complete = _data.MetaProgressCurrent >= _data.MetaProgressComplete;
+                bool claimed = _data.MetaRewardClaimed;
+                Color accent = claimed ? DailiesTheme.ClaimedGreen : complete ? DailiesTheme.ReadyGold : DailiesTheme.ProgressBlue;
+
+                spriteBatch.FillRounded(this, bounds, DailiesTheme.CardBackground);
+                if (complete && !claimed)
+                {
+                    spriteBatch.FillRounded(this, bounds, DailiesTheme.GoldTint);
+                }
+
+                spriteBatch.OutlineRounded(this, bounds, complete && !claimed ? DailiesTheme.Gold * 0.7f : DailiesTheme.CardBorder);
+                spriteBatch.Fill(this, new Rectangle(0, 6, 3, bounds.Height - 12), accent);
+
+                int ready = _data.Objectives.Count(o => o.IsComplete && !o.Claimed);
+                string status = claimed ? HomeTabStrings.Claimed
+                              : complete ? HomeTabStrings.ReadyToClaim
+                              : ready > 0 ? string.Format(HomeTabStrings.ToClaimFormat, ready)
+                              : HomeTabStrings.InProgress;
+                Color statusColor = claimed ? DailiesTheme.TextMuted : complete ? DailiesTheme.ReadyGold : DailiesTheme.TextTip;
+
+                int statusWidth = Math.Min(
+                    Math.Max(86, (int)Math.Ceiling(DailiesTheme.Font12.MeasureString(status).Width) + 4),
+                    Math.Max(0, bounds.Width - Pad * 2));
+                int titleWidth = Math.Max(0, bounds.Width - Pad * 2 - statusWidth - 8);
+
+                string title = $"{HomeTabStrings.DailyMeta}   {_data.MetaProgressCurrent} / {_data.MetaProgressComplete}";
+                spriteBatch.DrawStringOnCtrl(
+                    this,
+                    TrimTextToWidth(title, titleWidth, DailiesTheme.Font14),
+                    DailiesTheme.Font14,
+                    new Rectangle(Pad, 4, titleWidth, 20),
+                    claimed ? DailiesTheme.TextMuted : DailiesTheme.TextPrimary,
+                    false,
+                    HorizontalAlignment.Left,
+                    VerticalAlignment.Middle);
+
+                spriteBatch.DrawStringOnCtrl(
+                    this,
+                    status,
+                    DailiesTheme.Font12,
+                    new Rectangle(bounds.Width - Pad - statusWidth, 4, statusWidth, 20),
+                    statusColor,
+                    false,
+                    HorizontalAlignment.Right,
+                    VerticalAlignment.Middle);
+
+                float fraction = _data.MetaProgressComplete > 0
+                    ? (float)_data.MetaProgressCurrent / _data.MetaProgressComplete
+                    : 0f;
+                spriteBatch.ProgressBar(
+                    this,
+                    new Rectangle(Pad, BarTop, Math.Max(0, bounds.Width - Pad * 2), BarHeight),
+                    fraction,
+                    claimed ? DailiesTheme.ClaimedGreen * 0.8f : complete ? DailiesTheme.ReadyGold : DailiesTheme.ProgressBlue);
+            }
+        }
+
+        private sealed class DailyObjectiveControl : Control
+        {
+            private const int Pad = 8;
+            private const int RowHeight = 32;
+            private const int AccentWidth = 3;
+            private const int BadgeHeight = 16;
+            private const int AcclaimIcon = 16;
+
+            private readonly VaultObjective _objective;
+            private readonly string _title;
+            private readonly string _progress;
+            private readonly string _acclaim;
+            private readonly string _trackLabel;
+            private readonly Color _trackColor;
+            private readonly Color _accent;
+
+            public DailyObjectiveControl(VaultObjective objective)
+            {
+                _objective = objective;
+                _title = objective.Title ?? HomeTabStrings.ObjectiveFallback;
+                _progress = objective.Claimed
+                    ? HomeTabStrings.Claimed
+                    : $"{Math.Min(objective.ProgressCurrent, objective.ProgressComplete)}/{objective.ProgressComplete}";
+                _acclaim = objective.Acclaim.ToString();
+                _trackLabel = DailiesTheme.TrackLabel(objective.Track);
+                _trackColor = DailiesTheme.TrackColor(objective.Track);
+                _accent = objective.Claimed ? DailiesTheme.ClaimedGreen
+                        : objective.IsComplete ? DailiesTheme.Gold
+                        : DailiesTheme.ProgressBlue;
+
+                Height = RowHeight;
+                BasicTooltipText = $"{_title}\n{_trackLabel}  {objective.ProgressCurrent}/{objective.ProgressComplete}"
+                                 + $"  •  {objective.Acclaim} {HomeTabStrings.AstralAcclaim}"
+                                 + (objective.Claimed ? "\n" + HomeTabStrings.Claimed
+                                    : objective.IsComplete ? "\n" + HomeTabStrings.ReadyToClaim
+                                    : string.Empty);
+            }
+
+            protected override void Paint(SpriteBatch spriteBatch, Rectangle bounds)
+            {
+                if (MouseOver)
+                {
+                    spriteBatch.Fill(this, bounds, new Color(255, 255, 255) * 0.06f);
+                }
+
+                spriteBatch.Fill(this, new Rectangle(0, 6, AccentWidth, bounds.Height - 12), _accent);
+
+                int x = Pad;
+                var badge = spriteBatch.Pill(
+                    this,
+                    x,
+                    (bounds.Height - BadgeHeight) / 2,
+                    BadgeHeight,
+                    _trackLabel,
+                    DailiesTheme.Font12,
+                    _trackColor * 0.30f,
+                    Color.Lerp(_trackColor, Color.White, 0.55f));
+                x = badge.Right + 8;
+
+                int right = bounds.Width - Pad;
+                var acclaimRect = spriteBatch.AcclaimAmount(
+                    this,
+                    right,
+                    (bounds.Height - AcclaimIcon) / 2,
+                    AcclaimIcon,
+                    _acclaim,
+                    DailiesTheme.Font12,
+                    _objective.Claimed ? DailiesTheme.TextMuted : DailiesTheme.TextTip,
+                    alignRight: true);
+                int progressRight = acclaimRect.X - 10;
+                int progressWidth = (int)Math.Ceiling(DailiesTheme.Font12.MeasureString(_progress).Width);
+                var progressRect = new Rectangle(progressRight - progressWidth, 0, progressWidth, bounds.Height);
+                var titleRect = new Rectangle(x, 0, Math.Max(0, progressRect.X - 10 - x), bounds.Height);
+
+                spriteBatch.DrawStringOnCtrl(
+                    this,
+                    _progress,
+                    DailiesTheme.Font12,
+                    progressRect,
+                    _objective.Claimed ? DailiesTheme.TextMuted
+                  : _objective.IsComplete ? DailiesTheme.ReadyGold
+                  : DailiesTheme.TextTip,
+                    false,
+                    HorizontalAlignment.Right,
+                    VerticalAlignment.Middle);
+
+                spriteBatch.DrawStringOnCtrl(
+                    this,
+                    TrimTextToWidth(_title, titleRect.Width, DailiesTheme.Font14),
+                    DailiesTheme.Font14,
+                    titleRect,
+                    _objective.Claimed ? DailiesTheme.TextMuted : DailiesTheme.TextPrimary,
+                    false,
+                    HorizontalAlignment.Left,
+                    VerticalAlignment.Middle);
+            }
         }
 
         private static void LayoutDailiesMessage(Panel parent, Label message, string text)
@@ -2204,6 +2461,27 @@ namespace entrhopi.HomeTab
             _moduleTab = null;
         }
 
+        private sealed class VaultObjective
+        {
+            public int Id { get; set; }
+            public string Title { get; set; }
+            public string Track { get; set; }
+            public int Acclaim { get; set; }
+            public int ProgressCurrent { get; set; }
+            public int ProgressComplete { get; set; }
+            public bool Claimed { get; set; }
+            public bool IsComplete => ProgressComplete > 0 && ProgressCurrent >= ProgressComplete;
+        }
+
+        private sealed class VaultDailyData
+        {
+            public int MetaProgressCurrent { get; set; }
+            public int MetaProgressComplete { get; set; }
+            public int MetaRewardAstral { get; set; }
+            public bool MetaRewardClaimed { get; set; }
+            public List<VaultObjective> Objectives { get; set; } = new List<VaultObjective>();
+        }
+
         private sealed class RssItem
         {
             public string Title { get; set; }
@@ -2214,6 +2492,138 @@ namespace entrhopi.HomeTab
             public string Description { get; set; }
         }
 
+    }
+
+    internal static class DailiesTheme
+    {
+        public static readonly Color CardBackground = Color.Black * 0.45f;
+        public static readonly Color CardBorder     = new Color(255, 255, 255) * 0.10f;
+        public static readonly Color TrackBack      = new Color(255, 255, 255) * 0.12f;
+
+        public static readonly Color TextPrimary = Color.White;
+        public static readonly Color TextTip     = new Color(0xDC, 0xDC, 0xDC);
+        public static readonly Color TextMuted   = new Color(150, 150, 155);
+
+        public static readonly Color Gold         = new Color(0xE6, 0xB8, 0x4C);
+        public static readonly Color ReadyGold    = new Color(0xF5, 0xC5, 0x42);
+        public static readonly Color GoldTint     = new Color(0xE6, 0xB8, 0x4C) * 0.07f;
+        public static readonly Color ClaimedGreen = new Color(118, 158, 120);
+        public static readonly Color ProgressBlue = new Color(84, 160, 226);
+
+        public static readonly Color TrackPve = new Color(32, 160, 150);
+        public static readonly Color TrackPvp = new Color(196, 48, 68);
+        public static readonly Color TrackWvw = new Color(226, 140, 30);
+
+        private static readonly AsyncTexture2D AcclaimTexture = AsyncTexture2D.FromAssetId(3124964);
+
+        public static BitmapFont Font12 => Content.DefaultFont12;
+        public static BitmapFont Font14 => Content.DefaultFont14;
+
+        public static Color TrackColor(string track)
+        {
+            switch ((track ?? string.Empty).ToLowerInvariant())
+            {
+                case "pvp": return TrackPvp;
+                case "wvw": return TrackWvw;
+                default:    return TrackPve;
+            }
+        }
+
+        public static string TrackLabel(string track)
+        {
+            switch ((track ?? string.Empty).ToLowerInvariant())
+            {
+                case "pvp": return "PvP";
+                case "wvw": return "WvW";
+                default:    return "PvE";
+            }
+        }
+
+        public static void Fill(this SpriteBatch sb, Control ctrl, Rectangle r, Color color)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return;
+            sb.DrawOnCtrl(ctrl, ContentService.Textures.Pixel, r, color);
+        }
+
+        public static void Outline(this SpriteBatch sb, Control ctrl, Rectangle r, Color color, int t = 1)
+        {
+            sb.Fill(ctrl, new Rectangle(r.Left, r.Top, r.Width, t), color);
+            sb.Fill(ctrl, new Rectangle(r.Left, r.Bottom - t, r.Width, t), color);
+            sb.Fill(ctrl, new Rectangle(r.Left, r.Top + t, t, r.Height - 2 * t), color);
+            sb.Fill(ctrl, new Rectangle(r.Right - t, r.Top + t, t, r.Height - 2 * t), color);
+        }
+
+        public static void FillRounded(this SpriteBatch sb, Control ctrl, Rectangle r, Color color)
+        {
+            if (r.Width < 6 || r.Height < 6)
+            {
+                sb.Fill(ctrl, r, color);
+                return;
+            }
+
+            sb.Fill(ctrl, new Rectangle(r.X + 2, r.Y, r.Width - 4, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.X + 1, r.Y + 1, r.Width - 2, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.X, r.Y + 2, r.Width, r.Height - 4), color);
+            sb.Fill(ctrl, new Rectangle(r.X + 1, r.Bottom - 2, r.Width - 2, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.X + 2, r.Bottom - 1, r.Width - 4, 1), color);
+        }
+
+        public static void OutlineRounded(this SpriteBatch sb, Control ctrl, Rectangle r, Color color)
+        {
+            if (r.Width < 6 || r.Height < 6)
+            {
+                sb.Outline(ctrl, r, color);
+                return;
+            }
+
+            sb.Fill(ctrl, new Rectangle(r.X + 2, r.Y, r.Width - 4, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.X + 2, r.Bottom - 1, r.Width - 4, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.X, r.Y + 2, 1, r.Height - 4), color);
+            sb.Fill(ctrl, new Rectangle(r.Right - 1, r.Y + 2, 1, r.Height - 4), color);
+            sb.Fill(ctrl, new Rectangle(r.X + 1, r.Y + 1, 1, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.Right - 2, r.Y + 1, 1, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.X + 1, r.Bottom - 2, 1, 1), color);
+            sb.Fill(ctrl, new Rectangle(r.Right - 2, r.Bottom - 2, 1, 1), color);
+        }
+
+        public static void ProgressBar(this SpriteBatch sb, Control ctrl, Rectangle r, float fraction, Color fill)
+        {
+            sb.Fill(ctrl, r, TrackBack);
+            int w = (int)Math.Round(r.Width * MathHelper.Clamp(fraction, 0f, 1f));
+            sb.Fill(ctrl, new Rectangle(r.X, r.Y, w, r.Height), fill);
+        }
+
+        public static int AmountWidth(BitmapFont font, string amount, int iconSize)
+        {
+            return (int)Math.Ceiling(font.MeasureString(amount).Width) + 2 + iconSize;
+        }
+
+        public static Rectangle AcclaimAmount(this SpriteBatch sb, Control ctrl, int x, int y, int height, string amount,
+                                              BitmapFont font, Color color, bool alignRight = false)
+        {
+            int iconSize = height;
+            int w = AmountWidth(font, amount, iconSize);
+            var r = new Rectangle(alignRight ? x - w : x, y, w, height);
+            sb.DrawStringOnCtrl(ctrl, amount, font, new Rectangle(r.X, r.Y, w - iconSize - 2, height), color, false,
+                                HorizontalAlignment.Left, VerticalAlignment.Middle);
+            sb.DrawOnCtrl(ctrl, AcclaimTexture, new Rectangle(r.Right - iconSize, r.Y, iconSize, iconSize));
+            return r;
+        }
+
+        public static int PillWidth(BitmapFont font, string text, int padding = 8)
+        {
+            return (int)Math.Ceiling(font.MeasureString(text).Width) + padding * 2;
+        }
+
+        public static Rectangle Pill(this SpriteBatch sb, Control ctrl, int x, int y, int height, string text,
+                                     BitmapFont font, Color background, Color foreground, bool alignRight = false)
+        {
+            int w = PillWidth(font, text);
+            var r = new Rectangle(alignRight ? x - w : x, y, w, height);
+            sb.FillRounded(ctrl, r, background);
+            sb.DrawStringOnCtrl(ctrl, text, font, r, foreground, false, HorizontalAlignment.Center, VerticalAlignment.Middle);
+            return r;
+        }
     }
 
 }
