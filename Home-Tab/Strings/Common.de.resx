@@ -56,6 +56,9 @@
   <data name="BlishModules" xml:space="preserve">
     <value>Blish-Module</value>
   </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
   <data name="TopLeft" xml:space="preserve">
     <value>Oben links</value>
   </data>
