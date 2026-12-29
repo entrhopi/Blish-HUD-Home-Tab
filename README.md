@@ -18,6 +18,30 @@ Assignments are unique and apply immediately. The default layout matches the ori
 
 Block headings, module messages, GW2 news, game update notes, upcoming events, and Wizard's Vault dailies follow the language configured in Blish HUD (English, German, French, or Spanish). The Blish module package feeds remain English.
 
+## Build
+
+```powershell
+dotnet build Home-Tab\HomeTab.csproj -c Release
+```
+
+The packaged module is written to `Home-Tab\bin\x64\Release\HomeTab.bhm`.
+
+## Debugging
+
+`Home-Tab\Properties\launchSettings.json` provides two Visual Studio debug profiles that launch
+Blish HUD from `C:\Projects\Blish.HUD\Blish HUD.exe`:
+
+- **Run with Blish HUD** - overlays Guild Wars 2 with the freshly built debug module.
+- **Run with Powershell HUD** - overlays a PowerShell console instead of the game:
+
+  ```text
+  --debug --module "$(ProjectDir)$(OutputPath)$(TargetName).bhm" -p powershell -w ConsoleWindowClass
+  ```
+
+Select the profile from Visual Studio's debug target dropdown and press **F5**. The
+module path is generated from `$(ProjectDir)$(OutputPath)$(TargetName).bhm`, so it
+follows the active build configuration automatically.
+
 ## External blocks
 
 Other Blish modules can provide Home tab blocks through `HomeTab.Contracts.dll`.
