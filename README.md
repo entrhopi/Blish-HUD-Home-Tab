@@ -7,7 +7,8 @@ Each quadrant can be assigned a block from the module settings:
 - Latest News
 - Latest Game Update
 - GW2 News
-- Dailies
+- Wizard's Vault Daily
+- Wizard's Vault Weekly
 - Blish Modules
 - Module Updates
 - New Modules
@@ -16,7 +17,7 @@ Each quadrant can be assigned a block from the module settings:
 
 Assignments are unique and apply immediately. The default layout matches the original Home tab layout.
 
-Block headings, module messages, GW2 news, game update notes, upcoming events, and Wizard's Vault dailies follow the language configured in Blish HUD (English, German, French, or Spanish). The Blish module package feeds remain English.
+Block headings, module messages, GW2 news, game update notes, upcoming events, and Wizard's Vault daily and weekly objectives follow the language configured in Blish HUD (English, German, French, or Spanish). The Blish module package feeds remain English.
 
 ## Build
 

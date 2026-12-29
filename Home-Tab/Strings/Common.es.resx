@@ -24,7 +24,7 @@
     <value>Noticias de GW2</value>
   </data>
   <data name="Weeklies" xml:space="preserve">
-    <value>Objetivos semanales</value>
+    <value>Wizard&apos;s Vault Semanal</value>
   </data>
   <data name="WeeklyMeta" xml:space="preserve">
     <value>Meta semanal</value>
@@ -48,7 +48,7 @@
     <value>El token de API de Blish HUD fue rechazado. Comprueba que tu clave API sea válida y tenga los permisos de Cuenta y Progreso.</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Objetivos diarios</value>
+    <value>Wizard&apos;s Vault Diario</value>
   </data>
   <data name="ModuleUpdates" xml:space="preserve">
     <value>Actualizaciones de módulos</value>

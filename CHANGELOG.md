@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Renamed the Wizard's Vault Daily and Weekly blocks in quadrant selection and headings.
 - Removed the auto-tag GitHub Actions workflow; releases are managed manually.
 
 ## [1.6.1] - 2026-12-22
