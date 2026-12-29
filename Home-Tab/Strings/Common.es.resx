@@ -23,6 +23,30 @@
   <data name="Gw2News" xml:space="preserve">
     <value>Noticias de GW2</value>
   </data>
+  <data name="Weeklies" xml:space="preserve">
+    <value>Objetivos semanales</value>
+  </data>
+  <data name="WeeklyMeta" xml:space="preserve">
+    <value>Meta semanal</value>
+  </data>
+  <data name="WeekliesNoObjectives" xml:space="preserve">
+    <value>No hay objetivos semanales disponibles en este momento.</value>
+  </data>
+  <data name="WeekliesNoTokenNoCharacter" xml:space="preserve">
+    <value>Iniciad sesión con un personaje para que Blish HUD pueda obtener un token de API. Los objetivos semanales se cargarán automáticamente.</value>
+  </data>
+  <data name="WeekliesNoToken" xml:space="preserve">
+    <value>Blish HUD aún no ha proporcionado un token de API. Comprobad que haya una clave de API configurada en Blish HUD.</value>
+  </data>
+  <data name="WeekliesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD aún no ha transferido los permisos «cuenta» y «progreso» a este módulo. Desactivad y volved a activar la pestaña Inicio una vez después de comprobarlos.</value>
+  </data>
+  <data name="WeekliesLoadFailed" xml:space="preserve">
+    <value>No se pudieron cargar los objetivos semanales. Aseguraos de que vuestra clave de API tenga los permisos «cuenta» y «progreso».</value>
+  </data>
+  <data name="WeekliesInvalidToken" xml:space="preserve">
+    <value>El token de API de Blish HUD fue rechazado. Comprueba que tu clave API sea válida y tenga los permisos de Cuenta y Progreso.</value>
+  </data>
   <data name="Dailies" xml:space="preserve">
     <value>Objetivos diarios</value>
   </data>

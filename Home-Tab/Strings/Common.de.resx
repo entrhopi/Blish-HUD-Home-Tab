@@ -23,6 +23,30 @@
   <data name="Gw2News" xml:space="preserve">
     <value>GW2-Nachrichten</value>
   </data>
+  <data name="Weeklies" xml:space="preserve">
+    <value>Wöchentliche Ziele</value>
+  </data>
+  <data name="WeeklyMeta" xml:space="preserve">
+    <value>Wochenmeta</value>
+  </data>
+  <data name="WeekliesNoObjectives" xml:space="preserve">
+    <value>Derzeit sind keine wöchentlichen Ziele verfügbar.</value>
+  </data>
+  <data name="WeekliesNoTokenNoCharacter" xml:space="preserve">
+    <value>Meldet euch mit einem Charakter an, damit Blish HUD ein API-Token erhalten kann. Die wöchentlichen Ziele werden automatisch geladen.</value>
+  </data>
+  <data name="WeekliesNoToken" xml:space="preserve">
+    <value>Blish HUD hat noch kein API-Token bereitgestellt. Prüft, ob in Blish HUD ein API-Schlüssel konfiguriert ist.</value>
+  </data>
+  <data name="WeekliesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD hat die Berechtigungen &quot;Konto&quot; und &quot;Fortschritt&quot; noch nicht an dieses Modul übergeben. Deaktiviert und aktiviert den Home-Tab einmal erneut, nachdem ihr sie geprüft habt.</value>
+  </data>
+  <data name="WeekliesLoadFailed" xml:space="preserve">
+    <value>Die wöchentlichen Ziele konnten nicht geladen werden. Stellt sicher, dass euer API-Schlüssel die Berechtigungen &quot;Konto&quot; und &quot;Fortschritt&quot; besitzt.</value>
+  </data>
+  <data name="WeekliesInvalidToken" xml:space="preserve">
+    <value>Das API-Token von Blish HUD wurde abgelehnt. Prüfe, ob dein API-Schlüssel gültig ist und die Berechtigungen Konto und Fortschritt hat.</value>
+  </data>
   <data name="Dailies" xml:space="preserve">
     <value>Tägliche Ziele</value>
   </data>

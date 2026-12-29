@@ -23,6 +23,30 @@
   <data name="Gw2News" xml:space="preserve">
     <value>Actualités GW2</value>
   </data>
+  <data name="Weeklies" xml:space="preserve">
+    <value>Objectifs hebdomadaires</value>
+  </data>
+  <data name="WeeklyMeta" xml:space="preserve">
+    <value>Méta hebdomadaire</value>
+  </data>
+  <data name="WeekliesNoObjectives" xml:space="preserve">
+    <value>Aucun objectif hebdomadaire disponible pour le moment.</value>
+  </data>
+  <data name="WeekliesNoTokenNoCharacter" xml:space="preserve">
+    <value>Connectez-vous avec un personnage pour que Blish HUD puisse obtenir un jeton d&apos;API. Les objectifs hebdomadaires se chargeront automatiquement.</value>
+  </data>
+  <data name="WeekliesNoToken" xml:space="preserve">
+    <value>Blish HUD n&apos;a pas encore fourni de jeton d&apos;API. Vérifiez qu&apos;une clé d&apos;API est configurée dans Blish HUD.</value>
+  </data>
+  <data name="WeekliesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD n&apos;a pas encore transmis les autorisations « compte » et « progression » à ce module. Désactivez puis réactivez une fois l&apos;onglet Accueil après les avoir vérifiées.</value>
+  </data>
+  <data name="WeekliesLoadFailed" xml:space="preserve">
+    <value>Impossible de charger les objectifs hebdomadaires. Vérifiez que votre clé d&apos;API dispose des autorisations « compte » et « progression ».</value>
+  </data>
+  <data name="WeekliesInvalidToken" xml:space="preserve">
+    <value>Le jeton API de Blish HUD a été rejeté. Vérifiez que votre clé API est valide et dispose des autorisations Compte et Progression.</value>
+  </data>
   <data name="Dailies" xml:space="preserve">
     <value>Objectifs quotidiens</value>
   </data>

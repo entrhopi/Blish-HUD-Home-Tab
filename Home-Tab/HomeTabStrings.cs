@@ -35,6 +35,7 @@ namespace entrhopi.HomeTab
         public static string LatestGameUpdate => Get(nameof(LatestGameUpdate));
         public static string Gw2News => Get(nameof(Gw2News));
         public static string Dailies => Get(nameof(Dailies));
+        public static string Weeklies => Get(nameof(Weeklies));
         public static string ModuleUpdates => Get(nameof(ModuleUpdates));
         public static string NewModules => Get(nameof(NewModules));
         public static string BlishModules => Get(nameof(BlishModules));
@@ -79,8 +80,15 @@ namespace entrhopi.HomeTab
         public static string DailiesPermissionsMissing => Get(nameof(DailiesPermissionsMissing));
         public static string DailiesLoadFailed => Get(nameof(DailiesLoadFailed));
         public static string DailiesInvalidToken => Get(nameof(DailiesInvalidToken));
+        public static string WeekliesNoTokenNoCharacter => Get(nameof(WeekliesNoTokenNoCharacter));
+        public static string WeekliesNoToken => Get(nameof(WeekliesNoToken));
+        public static string WeekliesPermissionsMissing => Get(nameof(WeekliesPermissionsMissing));
+        public static string WeekliesLoadFailed => Get(nameof(WeekliesLoadFailed));
+        public static string WeekliesInvalidToken => Get(nameof(WeekliesInvalidToken));
 
         public static string DailyMeta => Get(nameof(DailyMeta));
+        public static string WeeklyMeta => Get(nameof(WeeklyMeta));
+        public static string WeekliesNoObjectives => Get(nameof(WeekliesNoObjectives));
         public static string ClaimedSuffix => Get(nameof(ClaimedSuffix));
         public static string ObjectiveFallback => Get(nameof(ObjectiveFallback));
         public static string DailiesNoObjectives => Get(nameof(DailiesNoObjectives));

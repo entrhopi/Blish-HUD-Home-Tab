@@ -58,11 +58,13 @@ namespace entrhopi.HomeTab
         private const string GameUpdatesFeedUrl = "https://en-forum.guildwars2.com/forum/6-game-update-notes.xml/";
         private const string UpcomingEventsFeedUrl = "https://en-forum.guildwars2.com/events.xml/";
         private const string DailiesUrl = "https://api.guildwars2.com/v2/account/wizardsvault/daily";
+        private const string WeekliesUrl = "https://api.guildwars2.com/v2/account/wizardsvault/weekly";
         private const string NoneBlockId = "";
         private const string LatestNewsBlockId = "entrhopi.home.latest-news";
         private const string LatestGameUpdateBlockId = "entrhopi.home.latest-game-update";
         private const string Gw2NewsBlockId = "entrhopi.home.gw2-news";
         private const string DailiesBlockId = "entrhopi.home.dailies";
+        private const string WeekliesBlockId = "entrhopi.home.weeklies";
         private const string ModuleUpdatesBlockId = "entrhopi.home.module-updates";
         private const string NewModulesBlockId = "entrhopi.home.new-modules";
         private const string BlishModulesBlockId = "entrhopi.home.blish-modules";
@@ -106,14 +108,17 @@ namespace entrhopi.HomeTab
         private readonly List<RssItem> _guildWarsNews = new List<RssItem>();
         private readonly List<RssItem> _gameUpdates = new List<RssItem>();
         private readonly List<RssItem> _upcomingEvents = new List<RssItem>();
-        private VaultDailyData _dailiesData;
+        private VaultData _dailiesData;
+        private VaultData _weekliesData;
         private readonly Dictionary<string, Task<bool>> _feedLoads = new Dictionary<string, Task<bool>>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _failedFeeds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<RssItem>> _feedCache = new Dictionary<string, List<RssItem>>(StringComparer.OrdinalIgnoreCase);
         private readonly object _feedCacheLock = new object();
         private string _cacheDirectory;
         private string _dailiesMessage = string.Empty;
+        private string _weekliesMessage = string.Empty;
         private Panel _dailiesPanel;
+        private Panel _weekliesPanel;
         private Panel _homeTabPanel;
         private Panel _topLeftPanel;
         private Panel _topRightPanel;
@@ -126,6 +131,11 @@ namespace entrhopi.HomeTab
         private bool _dailiesLoading;
         private bool _dailiesLoaded;
         private DateTime _nextDailiesAttempt = DateTime.MinValue;
+        private bool _weekliesDirty;
+        private bool _weekliesNeedsRetry;
+        private bool _weekliesLoading;
+        private bool _weekliesLoaded;
+        private DateTime _nextWeekliesAttempt = DateTime.MinValue;
         private SettingEntry<string> _topLeftBlock;
         private SettingEntry<string> _topRightBlock;
         private SettingEntry<string> _bottomLeftBlock;
@@ -414,8 +424,8 @@ namespace entrhopi.HomeTab
 
                 try
                 {
-                    var json = await GetWizardsVaultDailyJson().ConfigureAwait(false);
-                    _dailiesData = ParseDailies(json);
+                    var json = await GetWizardsVaultJson(DailiesUrl).ConfigureAwait(false);
+                    _dailiesData = ParseVaultData(json);
                     _dailiesMessage = string.Empty;
                     _dailiesNeedsRetry = false;
                     _dailiesLoaded = true;
@@ -446,6 +456,68 @@ namespace entrhopi.HomeTab
             {
                 _dailiesLoading = false;
                 _dailiesDirty = true;
+            }
+        }
+
+        private async Task LoadWeeklies()
+        {
+            if (_weekliesLoading) return;
+
+            _weekliesLoading = true;
+            _weekliesData = null;
+
+            try
+            {
+                if (!Gw2ApiManager.HasSubtoken)
+                {
+                    _weekliesMessage = string.IsNullOrWhiteSpace(Gw2Mumble.PlayerCharacter.Name)
+                        ? HomeTabStrings.WeekliesNoTokenNoCharacter
+                        : HomeTabStrings.WeekliesNoToken;
+                    _weekliesNeedsRetry = true;
+                    return;
+                }
+
+                if (!Gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }))
+                {
+                    _weekliesMessage = HomeTabStrings.WeekliesPermissionsMissing;
+                    _weekliesNeedsRetry = true;
+                    return;
+                }
+
+                try
+                {
+                    var json = await GetWizardsVaultJson(WeekliesUrl).ConfigureAwait(false);
+                    _weekliesData = ParseVaultData(json);
+                    _weekliesMessage = string.Empty;
+                    _weekliesNeedsRetry = false;
+                    _weekliesLoaded = true;
+                }
+                catch (InvalidAccessTokenException)
+                {
+                    Logger.Warn("Wizard's Vault weeklies request was rejected because Blish HUD's API token is invalid.");
+                    _weekliesMessage = HomeTabStrings.WeekliesInvalidToken;
+                    _weekliesNeedsRetry = false;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn(ex, "Failed to load Wizard's Vault weeklies.");
+
+                    if (!Gw2ApiManager.HasPermissions(new[] { TokenPermission.Account, TokenPermission.Progression }))
+                    {
+                        _weekliesMessage = HomeTabStrings.WeekliesPermissionsMissing;
+                    }
+                    else
+                    {
+                        _weekliesMessage = HomeTabStrings.WeekliesLoadFailed;
+                    }
+
+                    _weekliesNeedsRetry = true;
+                }
+            }
+            finally
+            {
+                _weekliesLoading = false;
+                _weekliesDirty = true;
             }
         }
 
@@ -669,6 +741,11 @@ namespace entrhopi.HomeTab
                 tasks.Add(EnsureDailiesLoadedAsync());
             }
 
+            if (assigned.Contains(WeekliesBlockId))
+            {
+                tasks.Add(EnsureWeekliesLoadedAsync());
+            }
+
             await Task.WhenAll(tasks).ConfigureAwait(false);
         }
 
@@ -726,6 +803,13 @@ namespace entrhopi.HomeTab
             if (_dailiesLoaded || _dailiesLoading) return Task.CompletedTask;
 
             return LoadDailies();
+        }
+
+        private Task EnsureWeekliesLoadedAsync()
+        {
+            if (_weekliesLoaded || _weekliesLoading) return Task.CompletedTask;
+
+            return LoadWeeklies();
         }
 
         internal bool IsBlockAssigned(string blockId)
@@ -786,6 +870,7 @@ namespace entrhopi.HomeTab
                 new HomeTabBlock(LatestGameUpdateBlockId, HomeTabStrings.LatestGameUpdate, CreateLatestGameUpdateContent),
                 new HomeTabBlock(Gw2NewsBlockId, HomeTabStrings.Gw2News, CreateGw2NewsContent),
                 new HomeTabBlock(DailiesBlockId, HomeTabStrings.Dailies, CreateDailiesContent),
+                new HomeTabBlock(WeekliesBlockId, HomeTabStrings.Weeklies, CreateWeekliesContent),
                 new HomeTabBlock(ModuleUpdatesBlockId, HomeTabStrings.ModuleUpdates, CreateModuleUpdatesContent),
                 new HomeTabBlock(NewModulesBlockId, HomeTabStrings.NewModules, CreateNewModulesContent),
                 new HomeTabBlock(BlishModulesBlockId, HomeTabStrings.BlishModules, CreateBlishModulesContent),
@@ -864,8 +949,17 @@ namespace entrhopi.HomeTab
         {
             var root = new Panel();
             _dailiesPanel = root;
-            BuildDailiesView(root);
+            BuildVaultView(root, _dailiesData, _dailiesMessage, HomeTabStrings.DailyMeta, HomeTabStrings.DailiesNoObjectives);
             _dailiesDirty = false;
+            return root;
+        }
+
+        private Control CreateWeekliesContent()
+        {
+            var root = new Panel();
+            _weekliesPanel = root;
+            BuildVaultView(root, _weekliesData, _weekliesMessage, HomeTabStrings.WeeklyMeta, HomeTabStrings.WeekliesNoObjectives);
+            _weekliesDirty = false;
             return root;
         }
 
@@ -1093,7 +1187,7 @@ namespace entrhopi.HomeTab
             }
         }
 
-        private async Task<string> GetWizardsVaultDailyJson()
+        private async Task<string> GetWizardsVaultJson(string url)
         {
             // Use the Gw2Sharp client supplied by Blish HUD. The module never
             // reads the user's API key; Blish HUD attaches its managed subtoken.
@@ -1118,7 +1212,7 @@ namespace entrhopi.HomeTab
             }
 
             var request = new WebApiRequest(
-                new Uri($"{DailiesUrl}?lang={GetApiLanguageCode()}"),
+                new Uri($"{url}?lang={GetApiLanguageCode()}"),
                 connection,
                 _rawApiClient,
                 requestHeaders);
@@ -1127,10 +1221,10 @@ namespace entrhopi.HomeTab
             return response.Content.GetRawText();
         }
 
-        private VaultDailyData ParseDailies(string json)
+        private VaultData ParseVaultData(string json)
         {
             var root = JObject.Parse(json);
-            var data = new VaultDailyData()
+            var data = new VaultData()
             {
                 MetaProgressCurrent  = root.Value<int?>("meta_progress_current") ?? 0,
                 MetaProgressComplete = root.Value<int?>("meta_progress_complete") ?? 0,
@@ -1183,6 +1277,8 @@ namespace entrhopi.HomeTab
         {
             _dailiesNeedsRetry = true;
             _nextDailiesAttempt = DateTime.MinValue;
+            _weekliesNeedsRetry = true;
+            _nextWeekliesAttempt = DateTime.MinValue;
         }
 
         private void OnUserLocaleChanged(object sender, ValueEventArgs<CultureInfo> e)
@@ -1210,6 +1306,11 @@ namespace entrhopi.HomeTab
             _dailiesLoaded = false;
             _dailiesNeedsRetry = IsBlockAssigned(DailiesBlockId);
             _dailiesMessage = string.Empty;
+
+            _weekliesData = null;
+            _weekliesLoaded = false;
+            _weekliesNeedsRetry = IsBlockAssigned(WeekliesBlockId);
+            _weekliesMessage = string.Empty;
 
             _ = RefreshAssignmentsAsync();
         }
@@ -1390,6 +1491,7 @@ namespace entrhopi.HomeTab
         private void BuildQuadrants(Panel parent)
         {
             _dailiesPanel = null;
+            _weekliesPanel = null;
 
             _topLeftPanel = new Panel() { Parent = parent };
             _topRightPanel = new Panel() { Parent = parent };
@@ -1704,6 +1806,12 @@ namespace entrhopi.HomeTab
                     _dailiesMessage = string.Empty;
                     await LoadDailies().ConfigureAwait(false);
                     break;
+                case WeekliesBlockId:
+                    _weekliesLoaded = false;
+                    _weekliesNeedsRetry = false;
+                    _weekliesMessage = string.Empty;
+                    await LoadWeeklies().ConfigureAwait(false);
+                    break;
                 default:
                     Overlay.QueueMainThreadUpdate(_ => RebuildHomeTab());
                     break;
@@ -1751,7 +1859,7 @@ namespace entrhopi.HomeTab
             }
         }
 
-        private void BuildDailiesView(Panel parent)
+        private void BuildVaultView(Panel parent, VaultData data, string message, string metaLabel, string noObjectivesText)
         {
             var list = new FlowPanel()
             {
@@ -1770,23 +1878,21 @@ namespace entrhopi.HomeTab
 
             void Add(Control control)
             {
-                control.Width = Math.Max(80, GetDailiesAvailableWidth(list));
+                control.Width = Math.Max(80, GetVaultAvailableWidth(list));
                 control.RecalculateLayout();
                 control.Parent = list;
                 children.Add(control);
             }
 
-            if (!string.IsNullOrWhiteSpace(_dailiesMessage))
+            if (!string.IsNullOrWhiteSpace(message))
             {
-                Add(new DailyMessageControl(_dailiesMessage));
+                Add(new VaultMessageControl(message));
             }
-            else if (_dailiesData != null)
+            else if (data != null)
             {
-                var data = _dailiesData;
-
                 if (data.MetaProgressComplete > 0)
                 {
-                    Add(new DailyMetaControl(data));
+                    Add(new VaultMetaControl(data, metaLabel));
                 }
 
                 var objectives = data.Objectives
@@ -1798,13 +1904,13 @@ namespace entrhopi.HomeTab
 
                 if (objectives.Count == 0)
                 {
-                    Add(new DailyMessageControl(HomeTabStrings.DailiesNoObjectives));
+                    Add(new VaultMessageControl(noObjectivesText));
                 }
                 else
                 {
                     foreach (var objective in objectives)
                     {
-                        Add(new DailyObjectiveControl(objective));
+                        Add(new VaultObjectiveControl(objective));
                     }
                 }
             }
@@ -1824,13 +1930,13 @@ namespace entrhopi.HomeTab
 
             void UpdateWidths()
             {
-                int availableWidth = GetDailiesAvailableWidth(list);
-                bool needsScroll = GetDailiesTotalHeight(children) > list.Height;
+                int availableWidth = GetVaultAvailableWidth(list);
+                bool needsScroll = GetVaultTotalHeight(children) > list.Height;
                 int width = Math.Max(80, availableWidth - (needsScroll ? 20 : 0));
 
                 ApplyWidth(width);
 
-                bool needsScrollAfter = GetDailiesTotalHeight(children) > list.Height;
+                bool needsScrollAfter = GetVaultTotalHeight(children) > list.Height;
                 if (needsScrollAfter != needsScroll)
                 {
                     int correctedWidth = Math.Max(80, availableWidth - (needsScrollAfter ? 20 : 0));
@@ -1845,12 +1951,12 @@ namespace entrhopi.HomeTab
             UpdateWidths();
         }
 
-        private static int GetDailiesAvailableWidth(FlowPanel list)
+        private static int GetVaultAvailableWidth(FlowPanel list)
         {
             return list.ContentRegion.Width > 0 ? list.ContentRegion.Width : list.Width;
         }
 
-        private static int GetDailiesTotalHeight(List<Control> children)
+        private static int GetVaultTotalHeight(List<Control> children)
         {
             int total = 0;
 
@@ -1867,13 +1973,13 @@ namespace entrhopi.HomeTab
             return total;
         }
 
-        private sealed class DailyMessageControl : Control
+        private sealed class VaultMessageControl : Control
         {
             private readonly string _text;
             private List<string> _lines = new List<string>();
             private int _laidOutWidth = -1;
 
-            public DailyMessageControl(string text)
+            public VaultMessageControl(string text)
             {
                 _text = text ?? string.Empty;
                 BasicTooltipText = _text;
@@ -1911,23 +2017,25 @@ namespace entrhopi.HomeTab
             }
         }
 
-        private sealed class DailyMetaControl : Control
+        private sealed class VaultMetaControl : Control
         {
             private const int Pad = 8;
             private const int HeaderHeight = 44;
             private const int BarHeight = 5;
             private const int BarTop = 30;
 
-            private readonly VaultDailyData _data;
+            private readonly VaultData _data;
+            private readonly string _metaLabel;
 
-            public DailyMetaControl(VaultDailyData data)
+            public VaultMetaControl(VaultData data, string metaLabel)
             {
                 _data = data;
+                _metaLabel = metaLabel ?? string.Empty;
                 Height = HeaderHeight;
 
                 bool complete = data.MetaProgressCurrent >= data.MetaProgressComplete;
                 bool claimed = data.MetaRewardClaimed;
-                BasicTooltipText = $"{HomeTabStrings.DailyMeta}: {data.MetaProgressCurrent} / {data.MetaProgressComplete}"
+                BasicTooltipText = $"{_metaLabel}: {data.MetaProgressCurrent} / {data.MetaProgressComplete}"
                                  + (claimed ? "\n" + HomeTabStrings.Claimed : complete ? "\n" + HomeTabStrings.ReadyToClaim : string.Empty);
             }
 
@@ -1958,7 +2066,7 @@ namespace entrhopi.HomeTab
                     Math.Max(0, bounds.Width - Pad * 2));
                 int titleWidth = Math.Max(0, bounds.Width - Pad * 2 - statusWidth - 8);
 
-                string title = $"{HomeTabStrings.DailyMeta}   {_data.MetaProgressCurrent} / {_data.MetaProgressComplete}";
+                string title = $"{_metaLabel}   {_data.MetaProgressCurrent} / {_data.MetaProgressComplete}";
                 spriteBatch.DrawStringOnCtrl(
                     this,
                     TrimTextToWidth(title, titleWidth, DailiesTheme.Font14),
@@ -1990,7 +2098,7 @@ namespace entrhopi.HomeTab
             }
         }
 
-        private sealed class DailyObjectiveControl : Control
+        private sealed class VaultObjectiveControl : Control
         {
             private const int Pad = 8;
             private const int RowHeight = 32;
@@ -2006,7 +2114,7 @@ namespace entrhopi.HomeTab
             private readonly Color _trackColor;
             private readonly Color _accent;
 
-            public DailyObjectiveControl(VaultObjective objective)
+            public VaultObjectiveControl(VaultObjective objective)
             {
                 _objective = objective;
                 _title = objective.Title ?? HomeTabStrings.ObjectiveFallback;
@@ -2661,8 +2769,24 @@ namespace entrhopi.HomeTab
             if (_dailiesDirty && _dailiesPanel != null)
             {
                 _dailiesPanel.ClearChildren();
-                BuildDailiesView(_dailiesPanel);
+                BuildVaultView(_dailiesPanel, _dailiesData, _dailiesMessage, HomeTabStrings.DailyMeta, HomeTabStrings.DailiesNoObjectives);
                 _dailiesDirty = false;
+            }
+
+            if (_weekliesNeedsRetry
+             && IsBlockAssigned(WeekliesBlockId)
+             && !_weekliesLoading
+             && DateTime.UtcNow >= _nextWeekliesAttempt)
+            {
+                _nextWeekliesAttempt = DateTime.UtcNow.AddSeconds(5);
+                _ = LoadWeeklies();
+            }
+
+            if (_weekliesDirty && _weekliesPanel != null)
+            {
+                _weekliesPanel.ClearChildren();
+                BuildVaultView(_weekliesPanel, _weekliesData, _weekliesMessage, HomeTabStrings.WeeklyMeta, HomeTabStrings.WeekliesNoObjectives);
+                _weekliesDirty = false;
             }
         }
 
@@ -2694,6 +2818,7 @@ namespace entrhopi.HomeTab
             _bottomLeftPanel = null;
             _bottomRightPanel = null;
             _dailiesPanel = null;
+            _weekliesPanel = null;
 
             _homeIcon?.Dispose();
             _homeIcon = null;
@@ -2740,7 +2865,7 @@ namespace entrhopi.HomeTab
             public bool IsComplete => ProgressComplete > 0 && ProgressCurrent >= ProgressComplete;
         }
 
-        private sealed class VaultDailyData
+        private sealed class VaultData
         {
             public int MetaProgressCurrent { get; set; }
             public int MetaProgressComplete { get; set; }

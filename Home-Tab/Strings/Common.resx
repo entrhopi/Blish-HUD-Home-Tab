@@ -23,6 +23,30 @@
   <data name="Gw2News" xml:space="preserve">
     <value>GW2 News</value>
   </data>
+  <data name="Weeklies" xml:space="preserve">
+    <value>Weeklies</value>
+  </data>
+  <data name="WeeklyMeta" xml:space="preserve">
+    <value>Weekly meta</value>
+  </data>
+  <data name="WeekliesNoObjectives" xml:space="preserve">
+    <value>No weekly objectives available right now.</value>
+  </data>
+  <data name="WeekliesNoTokenNoCharacter" xml:space="preserve">
+    <value>Log in to a character so Blish HUD can obtain an API token. Weekly objectives will load automatically.</value>
+  </data>
+  <data name="WeekliesNoToken" xml:space="preserve">
+    <value>Blish HUD has not provided an API token yet. Check that an API key is configured in Blish HUD.</value>
+  </data>
+  <data name="WeekliesPermissionsMissing" xml:space="preserve">
+    <value>Blish HUD has not passed the account and progression permissions to this module yet. Disable and re-enable Home Tab once after checking them.</value>
+  </data>
+  <data name="WeekliesLoadFailed" xml:space="preserve">
+    <value>Could not load weeklies. Make sure your API key has the account and progression permissions.</value>
+  </data>
+  <data name="WeekliesInvalidToken" xml:space="preserve">
+    <value>Blish HUD's API token was rejected. Check that your API key is valid and has the account and progression permissions.</value>
+  </data>
   <data name="Dailies" xml:space="preserve">
     <value>Dailies</value>
   </data>
