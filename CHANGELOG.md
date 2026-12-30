@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
 ### Added
 
 - Wizard's Vault weekly objectives block with weekly meta progress toward six objectives, objective rows, track badges, progress, and Astral Acclaim.
@@ -15,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Renamed the Wizard's Vault Daily and Weekly blocks in quadrant selection and headings.
+- Simplified the project to SDK-style build files with Blish HUD debug launch profiles and `.bhm` packaging.
 - Removed the auto-tag GitHub Actions workflow; releases are managed manually.
 
 ## [1.6.1] - 2026-12-22
